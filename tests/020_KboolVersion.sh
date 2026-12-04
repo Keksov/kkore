@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KBOOL_VERSION (kklass/docs/dev/IMAGE_PLAN.md §7.6, IMG-D1): kbool.sh declares
+# KBOOL_VERSION (kklass/docs/dev/archive/IMAGE_PLAN.md §7.6, IMG-D1): kbool.sh declares
 # the release it belongs to, and it must equal the newest release heading of
 # the kbool root CHANGELOG.md — so a release that forgets the bump fails here
 # (CONTRIBUTING.md "Releasing"). The comparison is also run against fixture

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImageModes — the check modes of kk.image (kklass/docs/dev/IMAGE_PLAN.md
+# ImageModes — the check modes of kk.image (kklass/docs/dev/archive/IMAGE_PLAN.md
 # §7.6, IMG-D1; stage I2a-2), each forced by KBOOL_IMAGE_CHECK on every
 # runtime: what each notices (a content edit of the same size with the mtime
 # put back, a size change, `touch`, an old-dated copy, a removed file, an

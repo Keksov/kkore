@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # kkore/kimage.sh — the load-image writer, pruning, --forget, the undo of a
-# failed image start, and THE STATE DUMP (kklass/docs/dev/IMAGE_PLAN.md §5.2,
+# failed image start, and THE STATE DUMP (kklass/docs/dev/archive/IMAGE_PLAN.md §5.2,
 # §6, §7.4, §7.7, §8.3; stages I2a and I2b: chained images on top of a prior
 # set P, their deltas and their fresh-process simulation). Part of the unit loader like kuse.sh:
 # no unit header. kk.image (kuse.sh) sources it only on a miss, a failed

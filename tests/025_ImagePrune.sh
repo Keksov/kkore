@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImagePrune — the image folder over time (kklass/docs/dev/IMAGE_PLAN.md
+# ImagePrune — the image folder over time (kklass/docs/dev/archive/IMAGE_PLAN.md
 # §7.4; stage I2a-2): pruning on each write (images whose KBOOL_HOME is gone —
 # this runtime's only —, older than 30 days, unreadable; beyond 8 per (request,
 # prior set), 16 per request name, __KK_IMG_MAXN (64) or __KK_IMG_MAXB bytes

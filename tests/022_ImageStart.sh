@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImageStart — the image start of kk.image (kklass/docs/dev/IMAGE_PLAN.md §7.2,
+# ImageStart — the image start of kk.image (kklass/docs/dev/archive/IMAGE_PLAN.md §7.2,
 # §8.3, §9; stage I2a-1): staleness (`dates`: a stamped file newer than the
 # reference file; a dependency edge resolving elsewhere), the undo of a
 # truncated image (under a caller's set -eu: the script survives, the state is

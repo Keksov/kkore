@@ -18,7 +18,7 @@ configuration chain in
 [kbool reference, Configuration](https://github.com/Keksov/kbool/blob/main/docs/reference.md#configuration). This page is the
 reference of the loader's public functions (section 1), the rules they keep
 (2–4), the security notes (5), the limitations (6) and the GNU tool resolver
-(7). The design, with every decision and its reasons, is [kklass/USES_PLAN.md](https://github.com/Keksov/kklass/blob/main/docs/dev/USES_PLAN.md);
+(7). The design, with every decision and its reasons, is [kklass/USES_PLAN.md](https://github.com/Keksov/kklass/blob/main/docs/dev/archive/USES_PLAN.md);
 the code comments of [`kuse.sh`](kuse.sh) are the fine print.
 
 | unit | defines | |

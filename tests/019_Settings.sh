@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # kk.settings / kk.localeDefault / __KK_UNIT_ORDER — the settings hooks and the
-# load-order list of kklass/docs/dev/IMAGE_PLAN.md (stage I0: §5.2, §7.7).
+# load-order list of kklass/docs/dev/archive/IMAGE_PLAN.md (stage I0: §5.2, §7.7).
 # Every scenario runs in a FRESH bash against a throw-away kbool tree built by
 # unit_fixture.sh, plus the fixture units below (kcl/<name>/<name>.sh).
 #

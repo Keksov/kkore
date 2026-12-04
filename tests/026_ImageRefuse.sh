@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ImageRefuse — what gets no image, and what an image is trusted from
-# (kklass/docs/dev/IMAGE_PLAN.md §6.3, §6.4, §8; stage I2a-2): a load that
+# (kklass/docs/dev/archive/IMAGE_PLAN.md §6.3, §6.4, §8; stage I2a-2): a load that
 # leaves a file descriptor open or closes one (kklass's pair excepted —
 # 027/kcl), starts a background job or a coprocess, changes the hash table
 # outside its hooks (a hook that does is fine: the hooks run on every start),

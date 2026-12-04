@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kkore/kimghit.sh — the image start of kk.image (kklass/docs/dev/IMAGE_PLAN.md
+# kkore/kimghit.sh — the image start of kk.image (kklass/docs/dev/archive/IMAGE_PLAN.md
 # §3, §7, §8, §9): the applicability, the prior set P of a chained image
 # (§7.7: the units loaded before, keyed with their files), the folder and its
 # trust, the key and the file names, the header (its plain line read without

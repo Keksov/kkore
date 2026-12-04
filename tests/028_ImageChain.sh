@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImageChain — chained load images (kklass/docs/dev/IMAGE_PLAN.md §7.7,
+# ImageChain — chained load images (kklass/docs/dev/archive/IMAGE_PLAN.md §7.7,
 # IMG-D2; stage I2b): units loaded before kk.image (the prior set P, in
 # load order with their files) key the image and are stamped; the image
 # holds only this call's delta — its changes to slots that existed before

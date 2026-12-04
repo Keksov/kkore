@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImageGuards — the I2a critic round (kklass/docs/dev/IMAGE_PLAN.md; scratch
+# ImageGuards — the I2a critic round (kklass/docs/dev/archive/IMAGE_PLAN.md; scratch
 # p4/I2a_critic): H1 a caller's variable named like an image variable (a hit
 # would write into it, or die on X[key] of an indexed one inside the source):
 # a plain load; M1 a pre-existing variable a unit file assigns (an env preset

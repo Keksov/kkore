@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared fixture of the load-image tests (021_Image.sh, 022_ImageStart.sh;
-# kklass/docs/dev/IMAGE_PLAN.md, stage I2a-1). Not a test file: the runner
+# kklass/docs/dev/archive/IMAGE_PLAN.md, stage I2a-1). Not a test file: the runner
 # only picks up NNN_*.sh. Needs unit_fixture.sh (uf_build, uf_run) sourced.
 #
 # if_build DIR — uf_build DIR plus the image units below; every file is dated

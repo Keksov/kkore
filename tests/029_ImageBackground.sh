@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImageBackground — `kk.image --background` (kklass/docs/dev/IMAGE_PLAN.md,
+# ImageBackground — `kk.image --background` (kklass/docs/dev/archive/IMAGE_PLAN.md,
 # owner decision IMG-D10, stage I5; kkore/kimgbg.sh): a miss is a plain load
 # at once and a detached writer writes the image (the next start hits); the
 # caller's `$!` and job table untouched; `$(…)` returns without waiting for

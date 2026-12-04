@@ -54,7 +54,7 @@
 #                           defines, debug level and .ckk folder take effect. Once,
 #                           and before the first kk.uses of a non-system unit.
 #   kk.config KEY [OUTVAR]  the merged config value (unitpath, defines, debug, ckkdir).
-#   kk.settings FN [VAR...] a unit's settings hook (kklass/docs/dev/IMAGE_PLAN.md §5.2,
+#   kk.settings FN [VAR...] a unit's settings hook (kklass/docs/dev/archive/IMAGE_PLAN.md §5.2,
 #                           IMG-D5): only inside a unit's load, after FN is defined.
 #                           Runs FN at once and records it under the unit being loaded
 #                           (__KK_UNIT_SETTINGS, load order) with the VARs it sets
@@ -71,7 +71,7 @@
 #                           hook function are in "Settings hooks" below.
 #   kk.localeDefault        export LC_CTYPE=C.UTF-8 when none of LC_ALL, LC_CTYPE,
 #                           LANG is set non-empty; else nothing. rc 0.
-#   kk.image [--optional] UNIT...  a load image (kklass/docs/dev/IMAGE_PLAN.md):
+#   kk.image [--optional] UNIT...  a load image (kklass/docs/dev/archive/IMAGE_PLAN.md):
 #                           as `kk.uses [--optional] UNIT...` (the same units, the
 #                           same rc), but when a valid saved image of this load
 #                           exists it is sourced instead (then the settings hooks
@@ -913,7 +913,7 @@ kk.namespace() {
 }
 
 # ---------------------------------------------------------------------------
-# Settings hooks (kklass/docs/dev/IMAGE_PLAN.md §5, IMG-D5). A unit's load-time
+# Settings hooks (kklass/docs/dev/archive/IMAGE_PLAN.md §5, IMG-D5). A unit's load-time
 # statements whose result can differ between two starts — environment reads,
 # caller presets of public names, locale, PATH probes, pids and fds — live in a
 # function the unit passes to kk.settings, with the variables that function
@@ -1555,7 +1555,7 @@ kk._uses() {
 }
 
 # ---------------------------------------------------------------------------
-# Load images (kklass/docs/dev/IMAGE_PLAN.md; the header's "Load images").
+# Load images (kklass/docs/dev/archive/IMAGE_PLAN.md; the header's "Load images").
 # Only the entry lives here (its options; KBOOL_IMAGE=off without sourcing
 # anything): the hit path — prep, key, trust, header, stamps, holds — is
 # kkore/kimghit.sh, sourced on every image start (fork-free, one more parse:

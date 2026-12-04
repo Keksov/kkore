@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # kkore/kimgbg.sh — the background writer of `kk.image --background`
-# (kklass/docs/dev/IMAGE_PLAN.md, owner decision IMG-D10, "I5 as built").
+# (kklass/docs/dev/archive/IMAGE_PLAN.md, owner decision IMG-D10, "I5 as built").
 # Part of the unit loader like kuse.sh: no unit header. Two roles in one file:
 #
 #   * the foreground (sourced by kk.image on a --background miss, kuse.sh

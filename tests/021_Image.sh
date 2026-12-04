@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Image — kk.image, the load image of kklass/docs/dev/IMAGE_PLAN.md (stage
+# Image — kk.image, the load image of kklass/docs/dev/archive/IMAGE_PLAN.md (stage
 # I2a-1: unchained, `dates`): the contract — a miss writes, the next start
 # hits and leaves the state a normal load leaves (the kkore state dump, the
 # allow-list in image_fixture.sh's cmp.sh); not applicable (KBOOL_IMAGE=off,

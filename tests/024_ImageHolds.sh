@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImageHolds — the holds of kk.image (kklass/docs/dev/IMAGE_PLAN.md §7.5;
+# ImageHolds — the holds of kk.image (kklass/docs/dev/archive/IMAGE_PLAN.md §7.5;
 # stage I2a-2): NAME.hold after a refusal, after an image written less than
 # 10 minutes before is stale again (the repeat-miss guard, H2) or fails on its
 # start (undone: no undo on every start); while younger than an hour every
