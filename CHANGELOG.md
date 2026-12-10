@@ -7,6 +7,42 @@ tool resolver `ktool`. This file groups the
 whole history by phase, newest first. The reference is [README.md](README.md).
 Commit hashes in parentheses point at the change for readers who want the diff.
 
+## Unreleased
+
+### A readonly `LC_ALL` (2026-12-10, core read audit R2-C)
+
+kkore switches to the C locale in a few places with `local LC_ALL=C` or an
+`LC_ALL=C cmd` prefix. Under `readonly LC_ALL=…` each of them printed
+`LC_ALL: readonly variable` (the image start on every start; a group's
+`2>/dev/null` does not catch it, and under `set -e` a prefix ends the shell
+even inside `if` or before `|| :`), and the image header, counted in bytes,
+was misread when it held a non-ASCII path. kkore now branches on the guard
+and uses no `LC_ALL` prefix under a readonly `LC_ALL`:
+
+* **`kk.image` start**: under a readonly `LC_ALL` that is not `C` / `POSIX` the
+  start is a quiet normal load (no image used, no writer, no hold; under
+  `VERBOSE_KKLASS=debug` a line says `LC_ALL is readonly: the header is
+  byte-counted`); with no image yet it is a plain `kk.uses` too (the writer is
+  not loaded; `--background` starts no child), and the debug line says `no
+  image … yet; LC_ALL is readonly`. Under a readonly `C` / `POSIX` it hits and
+  writes as before. Nothing is printed, and a `set -e` shell goes on. The hit
+  path pays one `[[ ]]` test.
+* **The image writer** (`kk.image --rebuild`) refuses under such a readonly
+  `LC_ALL` (`no image written: LC_ALL is readonly (…)` in the debug output; no
+  image, no hold — the key does not see readonly, a hold would also stop a
+  later start without it). Under a readonly `C` / `POSIX` it writes, silently.
+* **The stamp** (`stat` / `hash` modes) and **`ktool`'s banner probe** no
+  longer print the message; their output is the same. Under a readonly
+  `LC_ALL` the tool runs as `$(export LC_ALL; exec tool …)`. Outside it the
+  stamp takes one fork, not two (the old `$(… 2>/dev/null)` form could not
+  exec the tool directly).
+* Under `set -u` with `LC_ALL` unset, plain or an unset readonly
+  (`declare -r LC_ALL`), nothing exits: the guard is `${LC_ALL[@]@a}`.
+* A **rejected** `LC_ALL` set in the script stays a documented limit
+  ([README §6](README.md#6-limitations)).
+* Tests: `030_ReadLocale.sh` (a static check of every `read` and every
+  `LC_ALL` assignment in kkore, `kbool.sh` and `bin/*`), `031_LocaleHazards.sh`.
+
 ## 0.1.1 — 2026-11-08
 
 No change to the units.

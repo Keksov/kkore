@@ -202,7 +202,8 @@ kk._img_state() {
 # its table, and a pure-bash sort costs more than the set compare), @@X and
 # @@S as a subset of this process's lines.)
 kk._img__dump() {
-    local LC_ALL=C IFS=$'\n' __kk_imd_f=$1 __kk_imd_c=$2 __kk_imd_z="" __kk_imd_x __kk_imd_p __kk_imd_y
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local IFS=$'\n' __kk_imd_f=$1 __kk_imd_c=$2 __kk_imd_z="" __kk_imd_x __kk_imd_p __kk_imd_y
     local -a __kk_imd_v=() __kk_imd_n=() __kk_imd_fn=() __kk_imd_an=()
     set -f
     if [[ -n ${3-} ]]; then
@@ -306,7 +307,8 @@ kk._img__dump() {
 # image start `__FV_VW_LIVE[$name]=1` made an indexed array and every view a
 # "live view".)
 kk._img__inv() {
-    local - LC_ALL=C IFS=$'\n' __kk_imv_z="" __kk_imv_l __kk_imv_f __kk_imv_q __kk_imv_open=0 __kk_imv_old=0
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local - IFS=$'\n' __kk_imv_z="" __kk_imv_l __kk_imv_f __kk_imv_q __kk_imv_open=0 __kk_imv_old=0
     local -a __kk_imv_a=()
     local -n __kk_imv_o=$2
     if [[ -n ${3-} ]]; then local -n __kk_imv_fl=$3; else local -A __kk_imv_fl=(); fi
@@ -861,7 +863,8 @@ kk._img__m1cands() {
 # names of the caller's array CANDS that occur as a whole word in the FILEs
 # once their `#` comment lines and trailing comments are cut.
 kk._img__m1scan() {
-    local - LC_ALL=C __kk_ims_t="" __kk_ims_c __kk_ims_f __kk_ims_n __kk_ims_r IFS=$'\n'
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local - __kk_ims_t="" __kk_ims_c __kk_ims_f __kk_ims_n __kk_ims_r IFS=$'\n'
     local -a __kk_ims_l=() __kk_ims_p=()
     local -n __kk_ims_cd=$1 __kk_ims_o=$2
     shift 2
@@ -907,7 +910,8 @@ kk._img__m1scan() {
 # fix round 2). One regular expression match per name over P's text (C
 # regexec, linear).
 kk._img__passigns() {
-    local - LC_ALL=C __kk_imo_t="" __kk_imo_c __kk_imo_f __kk_imo_x __kk_imo_r IFS=$'\n'
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local - __kk_imo_t="" __kk_imo_c __kk_imo_f __kk_imo_x __kk_imo_r IFS=$'\n'
     local -a __kk_imo_l=()
     set -f
     __kk_im9_pa=()
@@ -935,7 +939,8 @@ kk._img__passigns() {
 # The chained writer's fresh process asks it which of P's variables this
 # call's units name (the read base) and which candidates M1 probes.
 kk._img__words() {
-    local - LC_ALL=C __kk_imo_t="" __kk_imo_c __kk_imo_f __kk_imo_x IFS=$'\n'
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local - __kk_imo_t="" __kk_imo_c __kk_imo_f __kk_imo_x IFS=$'\n'
     local -a __kk_imo_l=()
     local -n __kk_imo_s=$1
     shift
@@ -1307,7 +1312,8 @@ kk._img__kidfit() {
 # Limit (documented): reads through P's functions, or of names the unit files
 # build (eval, indirection), are not seen.
 kk._img__rbase() {
-    local LC_ALL=C __kk_imr_n __kk_imr_w __kk_imr_f __kk_imr_m __kk_imr_v __kk_imr_h __kk_imr_l0 __kk_imr_t=0 __kk_imr_x \
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local __kk_imr_n __kk_imr_w __kk_imr_f __kk_imr_m __kk_imr_v __kk_imr_h __kk_imr_l0 __kk_imr_t=0 __kk_imr_x \
           __kk_imj_s __kk_imr_y=0
     local -a __kk_imr_a=() __kk_imr_k=() __kk_imr_e=()
     local -A __kk_imr_o=()
@@ -1536,7 +1542,8 @@ kk._img__hdiff() {
 # list is one compound array), a control byte in the key of a removed
 # element. Under LC_ALL=C (%q).
 kk._img__vdelta() {
-    local LC_ALL=C IFS=" " __kk_imv_n=$1 __kk_imv_w=${__kk_imk_was[$1]-} __kk_imv_p=${__kk_imk_post[$1]-} __kk_imv_f0 __kk_imv_f1 \
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local IFS=" " __kk_imv_n=$1 __kk_imv_w=${__kk_imk_was[$1]-} __kk_imv_p=${__kk_imk_post[$1]-} __kk_imv_f0 __kk_imv_f1 \
           __kk_imv_k __kk_imv_s __kk_imv_q __kk_imv_v __kk_imv_cr
     local -a __kk_imv_oi=() __kk_imv_ni=() __kk_imv_ks=() __kk_imv_rk=() __kk_imv_l=()
     local -A __kk_imv_oa=() __kk_imv_na=()
@@ -1702,7 +1709,8 @@ kk._img__eset() {
 # (__kk_imw_fo), so the next one's header ends it. rc 1 (__kk_imw_why): a
 # name outside [A-Za-z0-9_.:-], a CR byte in an earlier text, no header found.
 kk._img__fdelta() {
-    local LC_ALL=C __kk_imf_a=$'\n'$__kk_imw_ft0 __kk_imf_b=$'\n'$__kk_imk_z __kk_imf_lo __kk_imf_hi __kk_imf_m \
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local __kk_imf_a=$'\n'$__kk_imw_ft0 __kk_imf_b=$'\n'$__kk_imk_z __kk_imf_lo __kk_imf_hi __kk_imf_m \
           __kk_imf_p __kk_imf_l __kk_imf_n __kk_imf_nx __kk_imf_o __kk_imf_i __kk_imf_cr __kk_imf_h __kk_imf_t
     local -A __kk_imf_ix=()
     printf -v __kk_imf_cr '\r'
@@ -1875,6 +1883,15 @@ kk._img__before() {
     return 0
 }
 kk._img__before2() {
+    # a readonly LC_ALL that is not C / POSIX (the core read audit, C4): the
+    # writer's dumps, %q texts and byte counts need the C locale, which such a
+    # shell cannot set — no image, no hold (the key does not see readonly: a
+    # hold would also stop a later start without it), the load runs plain.
+    # Under a readonly C / POSIX the writer's own `local LC_ALL=C` scopes are
+    # skipped by their guard (bytes already, and no message).
+    if [[ ${LC_ALL[@]@a} == *r* && ${LC_ALL-} != C && ${LC_ALL-} != POSIX ]]; then
+        __kk_imw_why="LC_ALL is readonly (${LC_ALL-unset}): an image is written in the C locale"; __kk_imw_nohold=1; return 1
+    fi
     if (( __kk_im_mk )); then
         ( umask 077 && mkdir -p -- "$__kk_im_dir" ) 2>/dev/null
         kk._image_levels
@@ -2627,7 +2644,8 @@ kk._img__rwfix() {
     return 0
 }
 kk._img__text() {
-    local LC_ALL=C IFS=$'\n' __kk_imj_s __kk_imj_x __kk_imj_v __kk_imj_rw=0 __kk_imj_rw0=0 __kk_imj_at __kk_imj_fl __kk_imj_l0 __kk_imj_l1 __kk_imj_l2 \
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local IFS=$'\n' __kk_imj_s __kk_imj_x __kk_imj_v __kk_imj_rw=0 __kk_imj_rw0=0 __kk_imj_at __kk_imj_fl __kk_imj_l0 __kk_imj_l1 __kk_imj_l2 \
           __kk_imj_l3 __kk_imj_l4 __kk_imj_fn="" __kk_imj_cr __kk_imj_c __kk_imj_p __kk_imj_w=$EPOCHSECONDS __kk_imj_n=0
     local -a __kk_imj_kv=() __kk_imj_ch=() __kk_imj_ps=() __kk_imj_af=("${__kk_imk_nf[@]}" "${__kk_imk_rf[@]}")
     local -A __kk_imj_isro=()

@@ -316,10 +316,15 @@ saved as described above, but a removed variable, changed attributes, a changed 
 nameref or readonly variable are refused); would set a variable that existed before only
 when it is absent (an environment preset of a unit's default); leaves a file descriptor
 open; or when the load is too quick to be worth an image (less than 1.5 times what a
-start would cost). A start is a plain `kk.uses` when the folder is not trusted, when a
+start would cost); nor under a readonly `LC_ALL` that is not `C` or `POSIX` (the
+image is made in the C locale, which such a shell cannot switch to; no hold).
+A start is a plain `kk.uses` when the folder is not trusted, when a
 variable the image would create already exists in the caller's view (a global, a local of
 a calling function — even a bare `local NAME` —, a nameref, a readonly or exported one),
-when a saved earlier slot differs, under `set -a`, inside a unit's load or a settings
+when a saved earlier slot differs, under `set -a`, under a readonly `LC_ALL` that is not
+`C` or `POSIX` (the header is counted in bytes; with no image yet the writer is not
+loaded and `--background` starts no child; nothing is printed, a `set -e` shell goes
+on, the debug line says `LC_ALL is readonly`), inside a unit's load or a settings
 hook, or when `KBOOL_IMAGE_CHAIN=off` and units are loaded already.
 
 **Holds.** When the writer refuses, it leaves a hold (`NAME.hold`): for one hour every
@@ -687,6 +692,15 @@ kk.config colour; echo "unknown key: rc=$?"      # => unknown key: rc=2
   `local` / `declare` without `-g` would become the loader's locals — the unit
   lint (`kkore/tests/unit_lint.sh`) rejects them.
 * `kbool.sh` refuses (rc 2, a message on stderr) a shell that is not bash, bash in POSIX mode, and a bash older than `__KK_BASH_MIN` (5.1).
+* **A rejected `LC_ALL`.** A locale the system does not have, set in the script over a
+  working one — `LANG=C.UTF-8` from the environment, then `LC_ALL=xx_YY.UTF-8` in the
+  script (bash keeps the UTF-8 locale then) —: kkore's short `LC_ALL=C` scopes (the
+  `kk.image` start, the image writer, `ktool`'s banner probe) end by setting that name
+  back, which bash cannot do. Each image start prints one warning
+  (`setlocale: LC_ALL: cannot change locale (xx_YY.UTF-8)`) and leaves the shell in the C
+  locale: `${#é}` is 2 afterwards, not 1. Set a locale that exists, or none. A
+  *readonly* `LC_ALL` is handled (section 1, `kk.image`): nothing is printed, and a
+  `set -e` shell goes on.
 
 ---
 
@@ -780,6 +794,8 @@ lint), 014 (failed dependencies, lookup without a cwd hijack), 015 (the runnable
 examples of this page and of the kbool README), 019 (`kk.settings`,
 `kk.localeDefault`, the load-order list), 020 (`KBOOL_VERSION` in `kbool.sh`
 equals the newest heading of the kbool CHANGELOG). The GNU tool resolver: 017
-(fake tools on a private PATH). Shared helpers, not test files:
+(fake tools on a private PATH). The locale: 030 (a static check of every `read` and
+`LC_ALL` assignment in kkore, `kbool.sh` and `bin/*`), 031 (a readonly `LC_ALL`, and
+`set -u` with `LC_ALL` unset). Shared helpers, not test files:
 `unit_fixture.sh` (a private kbool tree + a hermetic `uf_run`), `unit_lint.sh`,
 `doc_examples.sh` (the `<!-- doctest -->` runner).

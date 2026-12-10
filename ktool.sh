@@ -147,7 +147,12 @@ ktool._san() {
 # come apart by plain slicing — LINEAR in the output's size (a `${x%%SEP*}`
 # split is quadratic in bash: 22 s on 1 MB), and correct whatever bytes the
 # tool prints. The slicing runs under a function-local LC_ALL=C (bytes, the
-# same unit `${#}` counted in the subshell). bash's own "ignored null byte"
+# same unit `${#}` counted in the subshell); under a readonly LC_ALL that
+# local is skipped (it would print a message: the core read audit, C5) and
+# both sides count in that locale alike, and the tool runs with the readonly
+# value exported instead of an `LC_ALL=C` prefix (a failed prefix assignment
+# prints a message and, under set -e with inherit_errexit, ends the subshell:
+# an empty banner, cached). bash's own "ignored null byte"
 # warning (a NUL in either stream) is sent to /dev/null, never to the caller.
 # The banner is the first line of stdout that is not blank, its leading
 # blanks dropped — or, when stdout is all blank, the same of stderr; only the
@@ -159,10 +164,14 @@ ktool._banner() {
     if [[ -n ${__KTOOL_BANNER[$__ktool_p]+x} ]]; then
         return 0
     fi
-    local LC_ALL=C
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
     { __ktool_x=$(
         exec 3>&1
-        __ktool_e=$(LC_ALL=C exec "$__ktool_p" --version </dev/null 2>&1 >&3 3>&-) || :
+        if [[ ${LC_ALL[@]@a} != *r* ]]; then
+            __ktool_e=$(LC_ALL=C exec "$__ktool_p" --version </dev/null 2>&1 >&3 3>&-) || :
+        else
+            __ktool_e=$(export LC_ALL; exec "$__ktool_p" --version </dev/null 2>&1 >&3 3>&-) || :
+        fi
         printf '%s%010d' "$__ktool_e" "${#__ktool_e}"
       ); } 2>/dev/null || :
     __ktool_n=${__ktool_x: -10}

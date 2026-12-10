@@ -596,19 +596,33 @@ kk._image_pline() {
 # LC_ALL=C (a prefix assignment: no fork more): GNU stat prints %.9Y with the
 # locale's decimal point — `1764134503,123456789` under ru_RU.UTF-8 —, which
 # made every start under another locale than the writer's "stale" (I3 fix 1,
-# CI 45760665404).
+# CI 45760665404). The tool's stderr goes to the `{ X=$(...); } 2>/dev/null`
+# group's /dev/null, outside the substitution: bash execs a simple command
+# in `$( )` directly only when it has no redirection of its own (the old
+# `cmd 2>/dev/null` form cost a second fork; a group inside the `$( )` would
+# too). Under `set -x` the trace of the substitution goes there as well.
+# A readonly LC_ALL (the core read audit, C2): no prefix at all — its failed
+# assignment prints a message, and under `set -e` (with inherit_errexit in a
+# substitution) it ends the shell even inside a group — but
+# `$(export LC_ALL; exec TOOL ...)`: the readonly value, exported (a readonly
+# C that was never exported reaches the tool too).
 kk._image_stamp() {
     local - __kk_is_f=$1 IFS=$'\n' __kk_is_l __kk_is_t
-    local -a __kk_is_a=() __kk_is_w=()
+    local -a __kk_is_a=() __kk_is_w=() __kk_is_c=()
     shift
     case $__kk_is_f in
-        gnu9) __kk_im_so=$(LC_ALL=C command stat -c '%s %.9Y %.9Z %i %u %a' -- "$@" 2>/dev/null) || return 1 ;;
-        gnu)  __kk_im_so=$(LC_ALL=C command stat -c '%s %Y %Z %i %u %a' -- "$@" 2>/dev/null) || return 1 ;;
-        bsd9) __kk_im_so=$(LC_ALL=C command stat -f '%z %Fm %Fc %i %u %Mp%Lp' -- "$@" 2>/dev/null) || return 1 ;;
-        bsd)  __kk_im_so=$(LC_ALL=C command stat -f '%z %m %c %i %u %Mp%Lp' -- "$@" 2>/dev/null) || return 1 ;;
-        hash) __kk_im_so=$(LC_ALL=C command cksum -- "$@" 2>/dev/null) || return 1 ;;
+        gnu9) __kk_is_c=(stat -c '%s %.9Y %.9Z %i %u %a') ;;
+        gnu)  __kk_is_c=(stat -c '%s %Y %Z %i %u %a') ;;
+        bsd9) __kk_is_c=(stat -f '%z %Fm %Fc %i %u %Mp%Lp') ;;
+        bsd)  __kk_is_c=(stat -f '%z %m %c %i %u %Mp%Lp') ;;
+        hash) __kk_is_c=(cksum) ;;
         *)    return 1 ;;
     esac
+    if [[ ${LC_ALL[@]@a} != *r* ]]; then
+        { __kk_im_so=$(LC_ALL=C command "${__kk_is_c[@]}" -- "$@"); } 2>/dev/null || return 1
+    else
+        { __kk_im_so=$(export LC_ALL; exec "${__kk_is_c[@]}" -- "$@"); } 2>/dev/null || return 1
+    fi
     set -f
     __kk_is_a=($__kk_im_so)
     (( ${#__kk_is_a[@]} == $# )) || return 1
@@ -779,13 +793,23 @@ kk._image__check() {
     if [[ -L $__kk_im_img ]]; then
         kk._image_warn "a symbolic link"; __kk_im_why="the image is a symbolic link"; return 2
     elif [[ ! -e $__kk_im_img ]]; then
+        # (a readonly LC_ALL that is not C / POSIX: a plain load, no writer —
+        # it would refuse, after kkore/kimage.sh was loaded, on every start —
+        # and no --background writer, whose fresh process is not readonly)
+        if [[ ${LC_ALL[@]@a} == *r* && ${LC_ALL-} != C && ${LC_ALL-} != POSIX ]]; then
+            __kk_im_why="no image $__kk_im_img yet; LC_ALL is readonly (${LC_ALL-unset}): no image is written in this shell"; return 2
+        fi
         __kk_im_why="no image $__kk_im_img yet"; return 1
     elif [[ ! -f $__kk_im_img ]]; then
         kk._image_warn "not a regular file"; __kk_im_why="the image is not a regular file"; return 2
     elif [[ ! -O $__kk_im_img ]]; then
         kk._image_warn "owned by another user"; __kk_im_why="the image is owned by another user"; return 2
     fi
-    if ! kk._image__hdr; then
+    kk._image__hdr || {
+        # (rc 2, a readonly LC_ALL that is not C / POSIX: a plain load, no
+        # writer — the writer refuses under it too, and a hold would also stop
+        # a later start without it, whose key is the same)
+        (( $? != 2 )) || return 2
         # (a header this start cannot read, whose plain line still tells its
         # write time: kk.image holds an image written less than 10 minutes
         # before for 10 minutes — a writer and a reader that disagree on the
@@ -796,7 +820,7 @@ kk._image__check() {
             __kk_im_wt=${__kk_im_pl[0]} __kk_im_stale=2
         fi
         return 1
-    fi
+    }
     if [[ ${__kk_im_pl[5]} != "$__kk_im_mode" ]]; then __kk_im_why="the image has another key (check mode ${__kk_im_pl[5]})"; return 1; fi
     for __kk_hc_f in "${__kk_img_files[@]}"; do
         if [[ ! -f $__kk_hc_f ]]; then
@@ -959,9 +983,15 @@ kk._image__check() {
 # more again (I4). The plain line is cut by its length, not by a pattern:
 # `${X%%<newline>*}` over the old 117 KB header of fv.dlg cost 6 ms (28 ms
 # under a UTF-8 locale; I4). rc 1 (__kk_im_why) when it is no such header.
+# A readonly LC_ALL (the core read audit, C1): no `local LC_ALL` (it would
+# print a message on every start); C or POSIX is bytes already, any other
+# value is rc 2 with the why below, quietly (kk._image__check makes that a
+# plain load, no writer) — the hit path pays the one [[ ]] test.
 # The caller's locals __kk_hc_1 / __kk_hc_2 / __kk_img_vs.
 kk._image__hdr() {
-    local LC_ALL=C __kk_hd_n="" __kk_hd_p="" __kk_hd_v=""
+    if [[ ${LC_ALL[@]@a} != *r* ]]; then local LC_ALL=C __kk_hd_n="" __kk_hd_p="" __kk_hd_v=""
+    elif [[ ${LC_ALL-} == C || ${LC_ALL-} == POSIX ]]; then local __kk_hd_n="" __kk_hd_p="" __kk_hd_v=""
+    else __kk_im_why="LC_ALL is readonly: the header is byte-counted"; return 2; fi
     { IFS= read -r __kk_hc_1 && [[ $__kk_hc_1 == "# kbool image v1 "[1-9]*" "[1-9]*" "[1-9]* && ${#__kk_hc_1} -le 50 ]] \
       && __kk_hd_n=${__kk_hc_1#"# kbool image v1 "} && __kk_hd_v=${__kk_hd_n##* } && __kk_hd_p=${__kk_hd_n#* } \
       && __kk_hd_p=${__kk_hd_p%% *} && __kk_hd_n=${__kk_hd_n%% *} \
@@ -1074,9 +1104,13 @@ kk._image__fits() {
                 case $__kk_hc_k$__kk_hc_x in
                     s-*) [[ $__kk_hc_m != *[aA]* && -z ${!__kk_hc_n+x} ]] && continue ;;
                     s=*) [[ $__kk_hc_m != *[aA]* && -n ${!__kk_hc_n+x} && ${!__kk_hc_n} == "${__kk_hc_x:2}" ]] && continue ;;
-                    sq*) # (a value with a CR byte, kept in its %q form under LC_ALL=C: I4)
+                    sq*) # (a value with a CR byte, kept in its %q form under LC_ALL=C: I4;
+                         # under a readonly LC_ALL — C or POSIX here, kk._image__hdr refused
+                         # any other — no prefix: it would print a message, and end a set -e
+                         # shell, C3)
                          if [[ $__kk_hc_m != *[aA]* && -n ${!__kk_hc_n+x} ]]; then
-                             LC_ALL=C printf -v __kk_hc_s %q "${!__kk_hc_n}"
+                             if [[ ${LC_ALL[@]@a} == *r* ]]; then printf -v __kk_hc_s %q "${!__kk_hc_n}"
+                             else LC_ALL=C printf -v __kk_hc_s %q "${!__kk_hc_n}"; fi
                              [[ $__kk_hc_s == "${__kk_hc_x:2}" ]] && continue
                          fi ;;
                     a=*) if [[ $__kk_hc_m == *a* ]]; then
