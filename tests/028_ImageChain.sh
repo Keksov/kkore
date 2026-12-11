@@ -729,4 +729,28 @@ uf_run "$P"'; kk.uses pb; kk.image pc 2>"$FX/e.txt"; fl "loaded from"; fl "wrote
 uf_check "umask 002, the POSIX branch (OSTYPE=linux-gnu, stat mode, the bits checked): a chained image written in a fresh process, then a hit" $?
 UF_ENV=(KBOOL_IMAGE_DIR="$FX/img" KBOOL_IMAGE_CHECK=dates)
 
+# ---------------------------------------------------------------------------
+kt_test_section "028: kklass's site cache is no image state"
+
+# kklass's __KK_SITE_Z0 / __KK_SITE_Z0P (its verdict on $0, made once per
+# value of $0) sit in kkore's __KK_* namespace: an image written by `bash -c
+# … AAA` held AAA's verdict, and a chained writer started as `bash -c … BBB`
+# saw the class build change it ("the load changed a kkore table other than
+# the unit registry", a one-hour hold). It is in __KK_IMG_NEVER now: never
+# in an image, never compared (L1 critic, pre-existing)
+cp "$UF_REAL"/kklass/*.sh "$FX/kklass/"
+if_unit "$FX" isz1 <<'EOF'
+kk.uses kklass || return
+defineClass TSz1 "" method m 'echo "TSz1.m"'
+EOF
+if_unit "$FX" isz2 <<'EOF'
+kk.uses isz1 || return
+defineClass TSz2 TSz1 method n 'echo "TSz2.n"'
+EOF
+touch -t 202001010000 "$FX"/kklass/*.sh "$FX"/kcl/isz1/*.sh "$FX"/kcl/isz2/*.sh
+SZ='source "$FX/kbool.sh" || exit 9; for u in "$@"; do VERBOSE_KKLASS=debug kk.image $u 2>"$FX/e.txt"; while IFS= read -r l; do case $l in *"image: wrote"*|*"image: loaded from"*) echo "$0 $u ${l%% /*}" ;; *"no image written"*|*"held"*) echo "$0 $u ${l#kbool: image: }" ;; esac; done < "$FX/e.txt"; done; [[ ${#@} == 1 ]] || { TSz2.new z; z.n; z.m; }'
+uf_run '"$BASH" -c '\'"$SZ"\'' AAA isz1; "$BASH" -c '\'"$SZ"\'' BBB isz1 isz2; "$BASH" -c '\'"$SZ"\'' AAA isz1 isz2'
+[[ $UF_OUT == "AAA isz1 kbool: image: wrote"$'\n'"BBB isz1 kbool: image: loaded from"$'\n'"BBB isz2 kbool: image: wrote"$'\n'"TSz2.n"$'\n'"TSz1.m"$'\n'"AAA isz1 kbool: image: loaded from"$'\n'"AAA isz2 kbool: image: loaded from"$'\n'"TSz2.n"$'\n'"TSz1.m" ]]
+uf_check "an image written under bash -c AAA, a chained writer under bash -c BBB: written (kklass's \$0 verdict is no image state), and hit under AAA" $?
+
 kt_test_log "028_ImageChain.sh completed"

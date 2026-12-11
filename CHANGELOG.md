@@ -9,6 +9,19 @@ Commit hashes in parentheses point at the change for readers who want the diff.
 
 ## Unreleased
 
+### kklass's site cache is no image state (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
+
+kklass's `__KK_SITE_Z0` / `__KK_SITE_Z0P` (its verdict on `$0`, made again
+for every other `$0`) sit in kkore's `__KK_*` namespace, which the image
+writer treats as kkore's own tables: an image written under `bash -c … A`
+held A's verdict, and a chained writer under `bash -c … B` saw the class
+build change it — "the load changed a kkore table other than the unit
+registry" and a one-hour hold. Both names are in `__KK_IMG_NEVER` now (never
+in an image, never compared; the fresh-process simulation skips them), rather
+than moved under `_KKLASS_*`: there they would be a kklass table that images
+carry and chained base checks compare, and another `$0` would make every
+chained start a miss. Test: kkore 028 "kklass's site cache is no image state".
+
 ### RESULT after an image start (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
 
 No image holds `RESULT` (it is in `__KK_IMG_SKIP`), so an image start left it

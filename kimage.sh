@@ -145,7 +145,11 @@ declare -g __KK_IMG_SKIP=" _ __kk_ft BASHPID BASH_MONOSECONDS BASH_TRAPSIG BASH_
 declare -ga __KK_IMG_REGA=(__KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES
     __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES)
 declare -g __KK_IMG_REG=" __KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES "
-declare -g __KK_IMG_NEVER=" DIRSTACK GROUPS OLDPWD __KK_UNIT_CAND __KK_UNIT_IDX __KK_UNIT_IDX_OK __KK_UNIT_RES __KK_UNIT_HIT __KK_FILE_PWD __KK_UNIT_PID __KK_SETTINGS_RUN __kk_unit_rc BASH_CMDS BASH_ALIASES "
+# (and kklass's verdict on $0, __KK_SITE_Z0 / __KK_SITE_Z0P — kk._class_site
+# makes it again for every other $0: an image written under `bash -c … A`
+# that held it made a chained writer under `bash -c … B` see the load
+# change a kkore table)
+declare -g __KK_IMG_NEVER=" DIRSTACK GROUPS OLDPWD __KK_UNIT_CAND __KK_UNIT_IDX __KK_UNIT_IDX_OK __KK_UNIT_RES __KK_UNIT_HIT __KK_FILE_PWD __KK_UNIT_PID __KK_SETTINGS_RUN __kk_unit_rc BASH_CMDS BASH_ALIASES __KK_SITE_Z0 __KK_SITE_Z0P "
 # bash's own variables and the environment's usual ones (POSIX, Windows, MSYS2,
 # Cygwin; LC_*, XDG_*, SSH_* by pattern there): units assign them
 # in their functions (`local IFS=`, `PATH=`, `REPLY=`), so they are no
@@ -1244,7 +1248,7 @@ kk._img__kidsim() {
     # another one in the writer only), kkore's scratch names (__kk_*: its
     # functions' locals; one that leaks to the global scope holds whatever the
     # last call left)
-    local -a __KK_IMG_XV=(__KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_PID __KK_UNIT_IDX __KK_UNIT_CAND __KK_UNIT_IDX_OK __KK_UNIT_RES __KK_UNIT_HIT
+    local -a __KK_IMG_XV=(__KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_PID __KK_UNIT_IDX __KK_UNIT_CAND __KK_UNIT_IDX_OK __KK_UNIT_RES __KK_UNIT_HIT __KK_SITE_Z0 __KK_SITE_Z0P
         __KK_FILE_PWD __KK_UNIT_SRC BASH_CMDS PPID SHLVL OLDPWD SHELLOPTS BASHOPTS COMP_WORDBREAKS OSTYPE '-' '__kk_*')
     # (a default reason first: a fatal error below ends this subshell before
     # it writes one — kk._img_kid then names the rc)
