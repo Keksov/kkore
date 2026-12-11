@@ -9,6 +9,17 @@ Commit hashes in parentheses point at the change for readers who want the diff.
 
 ## Unreleased
 
+### A class built after an image start keeps its file's site (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
+
+After an image start kklass's functions are defined by the image file, so
+kklass's `kk._class_site` recorded positions in that image for a class built
+plainly afterwards; a fresh process's load of the same units does not, and a
+chained writer on top failed ("the simulated image start differs:
+V:_KKLASS_CLASS_SITE[…]"). `kk._image__apply` records the image files it
+sourced in `__KK_IMG_LOADED` (no image state: `__KK_IMG_*`), and kklass skips
+their frames as it skips its own files. Test: kkore 028 "a class built after a
+start keeps the site of its file".
+
 ### kklass's site cache is no image state (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
 
 kklass's `__KK_SITE_Z0` / `__KK_SITE_Z0P` (its verdict on `$0`, made again

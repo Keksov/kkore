@@ -733,6 +733,11 @@ kk._image__apply() {
         source "$__kk_im_img" 2>/dev/null && __kk_ia_ok=1
     fi
     if (( __kk_ia_ok )) && [[ $__kk_img_end == "$__kk_img_nonce" ]]; then
+        # (the image files this shell sourced: kklass's kk._class_site skips
+        # their frames as it skips kklass's own files — its functions come
+        # from the image now; __KK_IMG_*: no image state, never compared)
+        [[ ${__KK_IMG_LOADED[@]@a} == A ]] || declare -gA __KK_IMG_LOADED=()
+        __KK_IMG_LOADED[$__kk_im_img]=1
         [[ -n ${RESULT+x} ]] || RESULT=""
         for __kk_ia_e in "${__kk_img_hooks[@]}"; do
             [[ ${__kk_ia_e#*"$__KK_SEP"} != : ]] || continue

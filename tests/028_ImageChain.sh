@@ -753,4 +753,42 @@ uf_run '"$BASH" -c '\'"$SZ"\'' AAA isz1; "$BASH" -c '\'"$SZ"\'' BBB isz1 isz2; "
 [[ $UF_OUT == "AAA isz1 kbool: image: wrote"$'\n'"BBB isz1 kbool: image: loaded from"$'\n'"BBB isz2 kbool: image: wrote"$'\n'"TSz2.n"$'\n'"TSz1.m"$'\n'"AAA isz1 kbool: image: loaded from"$'\n'"AAA isz2 kbool: image: loaded from"$'\n'"TSz2.n"$'\n'"TSz1.m" ]]
 uf_check "an image written under bash -c AAA, a chained writer under bash -c BBB: written (kklass's \$0 verdict is no image state), and hit under AAA" $?
 
+# ---------------------------------------------------------------------------
+kt_test_section "028: a class built after a start keeps the site of its file"
+
+# after a start kklass's functions come from the image file (BASH_SOURCE): a
+# class built plainly after it (isa2's TSa2) recorded positions in that image
+# as its site, which a fresh process's load of the same units does not
+# make: a chained writer on top failed ("the simulated image start differs:
+# V:_KKLASS_CLASS_SITE[TSa2]"). kk._class_site skips the frames of a loaded
+# image file (kkore __KK_IMG_LOADED) as it skips kklass's own files (L1
+# critic, pre-existing)
+cp "$UF_REAL"/kklass/*.sh "$FX/kklass/"
+if_unit "$FX" isa1 <<'EOF'
+kk.uses kklass || return
+defineClass TSa1 "" method m 'echo "TSa1.m"'
+EOF
+if_unit "$FX" isa2 <<'EOF'
+kk.uses isa1 || return
+defineClass TSa2 TSa1 method n 'echo "TSa2.n"'
+EOF
+if_unit "$FX" isa3 <<'EOF'
+kk.uses isa1 || return
+defineClass TSa3 TSa1 method k 'echo "TSa3.k"'
+EOF
+touch -t 202001010000 "$FX"/kklass/*.sh "$FX"/kcl/isa[123]/*.sh
+cat > "$FX/sa.sh" <<'EOS'
+source "$FX/kbool.sh" || exit 9
+VERBOSE_KKLASS=debug kk.image isa1 2>"$FX/e.txt"
+[[ ${1-} == only ]] && exit 0
+kk.uses isa2 || exit 8
+s=${_KKLASS_CLASS_SITE[TSa2]#*$'\x1d'}; [[ $s == *.img:* ]] && echo "site: image" || echo "site: file"
+VERBOSE_KKLASS=debug kk.image isa3 2>"$FX/e.txt"
+while IFS= read -r l; do case $l in *"image: wrote"*|*"image: loaded from"*) echo "${l%% /*}" ;; *"no image written"*) echo "${l#kbool: image: }" ;; esac; done < "$FX/e.txt"
+TSa3.new t; t.k; t.m
+EOS
+uf_run '"$BASH" "$FX/sa.sh" only; "$BASH" "$FX/sa.sh"; "$BASH" "$FX/sa.sh"'
+[[ $UF_OUT == "site: file"$'\n'"kbool: image: wrote"$'\n'"TSa3.k"$'\n'"TSa1.m"$'\n'"site: file"$'\n'"kbool: image: loaded from"$'\n'"TSa3.k"$'\n'"TSa1.m" ]]
+uf_check "a class built plainly after a start: its site is its file, not the image; a chained writer on top writes, then hits" $?
+
 kt_test_log "028_ImageChain.sh completed"
