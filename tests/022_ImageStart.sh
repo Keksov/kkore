@@ -344,4 +344,21 @@ else
     uf_check "a function with a CR byte on a parser that keeps CR: imaged as it is; the CR survives the start [§6.4]" $?
 fi
 
+# ---------------------------------------------------------------------------
+kt_test_section "022: RESULT after a start"
+
+# no image holds RESULT (__KK_IMG_SKIP); a load leaves it set and kklass's
+# kk._invoke reads it: a start sets it to "" when it is unset, so a `set -u`
+# script's first method call works (L1 critic, pre-existing)
+cp "$UF_REAL"/kklass/*.sh "$FX/kklass/"
+if_unit "$FX" ires <<'EOF'
+kk.uses kklass || return
+defineClass TRes "" method m 'echo "TRes.m"'
+EOF
+touch -t 202001010000 "$FX"/kklass/*.sh "$FX"/kcl/ires/*.sh
+uf_run "$H; $D"'; kk.image ires 2>/dev/null; :'
+uf_run "$H; $D; $FL"'; unset RESULT; kk.image ires 2>"$FX/e.txt"; l=$(fl "loaded from"); echo "${l:+hit} RESULT=${RESULT-UNSET}"; set -u; TRes.new r; r.m; echo "rc=$?"'
+[[ $UF_OUT == "hit RESULT="$'\n'"TRes.m"$'\n'"rc=0" ]]
+uf_check "a start sets an unset RESULT to \"\": the first method call of a set -u script works" $?
+
 kt_test_log "022_ImageStart.sh completed"

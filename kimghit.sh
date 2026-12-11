@@ -715,7 +715,11 @@ kk._image_hit() {
 
 # kk._image__apply — source the checked image (its header evaluated, in the
 # caller's __kk_img_*) under `if`, check its end mark, run the settings hooks
-# of its units in __KK_UNIT_SETTINGS order (§5.2). rc 1 (__kk_im_why) when the
+# of its units in __KK_UNIT_SETTINGS order (§5.2). RESULT, which no image
+# holds (__KK_IMG_SKIP), is set to "" when it is unset: a load leaves it set
+# (kklass's builders write it) and kklass's kk._invoke reads it, so a
+# `set -u` script's first method call after a start ended the script. rc 1
+# (__kk_im_why) when the
 # image did not load completely or a hook failed: the caller undoes it. The
 # image start and the writer's fresh-process simulation of a chained image
 # (kimage.sh kk._img_kid) both apply an image through it.
@@ -729,6 +733,7 @@ kk._image__apply() {
         source "$__kk_im_img" 2>/dev/null && __kk_ia_ok=1
     fi
     if (( __kk_ia_ok )) && [[ $__kk_img_end == "$__kk_img_nonce" ]]; then
+        [[ -n ${RESULT+x} ]] || RESULT=""
         for __kk_ia_e in "${__kk_img_hooks[@]}"; do
             [[ ${__kk_ia_e#*"$__KK_SEP"} != : ]] || continue
             if ! kk._image_hook "${__kk_ia_e%%"$__KK_SEP"*}" "${__kk_ia_e#*"$__KK_SEP"}"; then

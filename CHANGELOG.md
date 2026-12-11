@@ -9,6 +9,14 @@ Commit hashes in parentheses point at the change for readers who want the diff.
 
 ## Unreleased
 
+### RESULT after an image start (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
+
+No image holds `RESULT` (it is in `__KK_IMG_SKIP`), so an image start left it
+unset where a plain load leaves it set (kklass's builders write it). kklass's
+`kk._invoke` reads `$RESULT`, so the first method call of a `set -u` script
+after a start ended the script. `kk._image__apply` now sets an unset `RESULT`
+to `""`. Test: kkore 022 "RESULT after a start".
+
 ### A readonly `LC_ALL` (2026-12-10, core read audit R2-C)
 
 kkore switches to the C locale in a few places with `local LC_ALL=C` or an
