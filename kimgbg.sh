@@ -500,7 +500,7 @@ kk._imgbg_run() {
 # rc = the load's (0 when none ran).
 kk._imgbg_write() {
     local __kk_img_key="" __kk_img_vs="" __kk_img_nonce="" __kk_img_wtime="" __kk_img_end="" __kk_img_stamp="" __kk_img_stime="" \
-          __kk_hi_rc=0 __kk_ibx_rc=0 __kk_ibx_t0=$EPOCHSECONDS __kk_ibx_1="" __kk_ibx_2=""
+          __kk_hi_rc=0 __kk_ibx_rc=0 __kk_ibx_t0=$EPOCHSECONDS __kk_ibx_1="" __kk_ibx_2="" __kk_img_lzf=""
     local -a __kk_img_files=() __kk_img_edges=() __kk_img_reqf=() __kk_img_units=() __kk_img_classes=() \
           __kk_img_fns=() __kk_img_ro=() __kk_img_base=() __kk_img_hooks=() __kk_im_pl=()
     if (( __kk_im_rc != 0 )); then

@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# ImageLazy — lazy classes in a load image (kklass/docs/dev/LAZY_PLAN.md stage
+# L1): KBOOL_IMAGE_LAZY off (the default; an invalid value is off plus a debug
+# line) keeps format v1 and its image; on writes format v2 (another key: another
+# file) whose classes are registered at the start and loaded at their first
+# use. A start equals the plain load once every class is loaded; the first
+# `.new` and a static method as the first use behave as eagerly; a first use in
+# a subshell loads again in the parent; set -e / set -u / a readonly
+# LC_ALL=C caller; a damaged text fails at the first use only (rc 1, one line
+# on stderr, the shell goes on); the undo of a lazy image drops its classes
+# without loading them (Q7); the registration the image carries equals what
+# kk._lazy_reg makes (Q2). Chains, the eager directive, the clash check and the
+# format switch: 033. Fixture: image_fixture.sh (if_build, if_lazy).
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+KTESTS_LIB_DIR="$SCRIPT_DIR/../../ktests"
+source "$KTESTS_LIB_DIR/ktest.sh"
+
+kt_test_init "ImageLazy" "$SCRIPT_DIR" "$@"
+
+source "$SCRIPT_DIR/unit_fixture.sh"
+source "$SCRIPT_DIR/image_fixture.sh"
+UF_FX="$_KT_TMPDIR/fx"
+if_build "$UF_FX" && if_lazy "$UF_FX" || { kt_test_start "fixture"; kt_test_fail "if_build / if_lazy failed"; exit 1; }
+FX="$UF_FX"
+UF_ENV=(KBOOL_IMAGE_DIR="$FX/img" KBOOL_IMAGE_CHECK=dates)
+H='source "$FX/kbool.sh" || exit 9'
+# (the debug lines of one kk.image call, written to FILE)
+DBG='while IFS= read -r l; do [[ $l == *"image: "* || $l == *"kklass: "* ]] && echo "${l%% /*}"; done'
+
+# ---------------------------------------------------------------------------
+kt_test_section "032: KBOOL_IMAGE_LAZY off — format v1, one image for unset / off / an invalid value"
+
+uf_run "$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; echo "rc=$?"; '"$DBG"' < "$FX/e.txt"; for f in "$FX"/img/lzb-*.img; do IFS= read -r l < "$f"; echo "${f##*/} ${l% * * *}"; done'
+V1=${UF_OUT##*$'\n'}; V1=${V1%% *}
+[[ $UF_OUT == "rc=0"$'\n'*"kbool: image: wrote"$'\n'*"lzb-"*".img # kbool image v1" && $V1 == lzb-*.img ]]
+uf_check "unset: format v1 written (line 1 \`# kbool image v1 …\`)" $?
+uf_run 'for v in off maybe; do KBOOL_IMAGE_LAZY=$v "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; echo "rc=$?"; while IFS= read -r l; do [[ $l == *"image: "* ]] || continue; [[ $l == *"/img/"* ]] && l="${l%% /*} ${l##*/img/}"; echo "$l"; done < "$FX/e.txt"'\''; done'
+[[ $UF_OUT == "rc=0"$'\n'"kbool: image: loaded from $V1"$'\n'"rc=0"$'\n'"kbool: image: KBOOL_IMAGE_LAZY=maybe is not on|off; using off"$'\n'"kbool: image: loaded from $V1" ]]
+uf_check "off and an invalid value (a debug line): the same key, the v1 image hits" $?
+
+# ---------------------------------------------------------------------------
+kt_test_section "032: KBOOL_IMAGE_LAZY=on — format v2, its own file"
+
+uf_run 'export KBOOL_IMAGE_LAZY=on; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; echo "rc=$?"; while IFS= read -r l; do [[ $l == *"image: wrote"* ]] && echo "${l%% /*}"; [[ $l == *"writer profile"* ]] && { l=${l#*lazy }; echo "lazy ${l%% classes*}"; }; done < "$FX/e.txt"; n=0; for f in "$FX"/img/lzb-*.img; do [[ ${f##*/} == '"$V1"' ]] && continue; IFS= read -r l < "$f"; echo "${f##*/} ${l% * * *}"; while IFS= read -r l; do [[ $l == "_KKLASS_LAZY["* ]] && n=$(( n + 1 )); done < "$f"; done; echo "entries=$n"'
+V2=${UF_OUT%$'\n'entries=*}; V2=${V2##*$'\n'}; V2=${V2%% *}
+[[ $UF_OUT == "rc=0"$'\n'"kbool: image: wrote"$'\n'"lazy 5 of 5"$'\n'"lzb-"*".img # kbool image v2"$'\n'"entries=5" && $V2 != "$V1" ]]
+uf_check "on: format v2 written to another file (another key): 5 of 5 classes lazy, 5 registrations" $?
+
+uf_run 'export KBOOL_IMAGE_LAZY=on; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; echo "rc=$? pending=$(printf "%s " $(printf "%s\n" "${!_KKLASS_LAZY[@]}" | LC_ALL=C sort))"; declare -f TPt.new | { read -r a; read -r b; read -r c; echo "$a|$c"; }; echo "methods=${TBase_class_methods[*]-unset} parent=$TMid_parent_class text=${__kk_lz_TLeaf:+set} fns=${#__kk_img_fns[@]}"; kk.derivesFrom TLeaf TBase; echo "derives=$? pending=${#_KKLASS_LAZY[@]}"; '"$DBG"' < "$FX/e.txt"'
+[[ $UF_OUT == "rc=0 pending=TAbs TBase TLeaf TMid TPt "$'\n'"TPt.new ()|kk._lazy_load TPt || return;"$'\n'"methods=unset parent=TBase text=set fns=0"$'\n'"derives=0 pending=5"$'\n'"kbool: image: loaded from" ]]
+uf_check "a v2 start: every class registered (stubs, the parent scalar, the text), none built; kk.derivesFrom loads nothing" $?
+
+uf_run 'export KBOOL_IMAGE_LAZY=on; bash "$FX/st.sh" plain "$FX/p.d"; bash "$FX/st.sh" hit "$FX/h.d"; bash "$FX/lcmp.sh" "$FX/p.d" "$FX/h.d"'
+[[ $UF_OUT == "cmp rc=0 " ]]
+uf_check "a v2 start with every class loaded equals the plain load (the lazy registry aside) [H12]" $?
+
+C1='TLeaf.new o1 a b > "$FX/o.$$"; echo "new rc=$?" >> "$FX/o.$$"; o1.foo x >> "$FX/o.$$"; echo "foo rc=$?" >> "$FX/o.$$"; echo "pend=${#_KKLASS_LAZY[@]}" >> "$FX/o.$$"; cat "$FX/o.$$" > "$FX/o.$1"'
+uf_run 'export KBOOL_IMAGE_LAZY=on; bash "$FX/st.sh" plain "$FX/p1.d" '"'$C1'"'; bash "$FX/st.sh" hit "$FX/h1.d" '"'$C1'"'; bash "$FX/lcmp.sh" "$FX/p1.d" "$FX/h1.d"; cat "$FX/o.plain"; echo ===; cat "$FX/o.hit"'
+A=${UF_OUT#*$'\n'}; A=${A%%$'\n'===*}; B=${UF_OUT##*$'\n'===$'\n'}
+[[ $UF_OUT == "cmp rc=0 "$'\n'* && ${A%pend=*} == "${B%pend=*}" && $A == *"new rc=0"$'\n'*"foo rc=4"$'\n'"pend=0" && $B == *"pend=2" ]]
+uf_check "the first .new (TLeaf: its ancestors first) and a method: the output and rc of the plain load; then the same state" $?
+
+C2='TLeaf.sm a b; echo " rc=$?"; TBase.Bump q; echo " rc=$? Count=$TBase_static_Count"; TBase.Bump; echo " rc=$?"'
+uf_run 'export KBOOL_IMAGE_LAZY=on; "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e9.txt"; '"$C2"'; cat "$FX/e9.txt"; echo "pend=${#_KKLASS_LAZY[@]}"'\''; echo ===; '"$H"'; kk.uses lzb; '"$C2"
+B=${UF_OUT%%$'\n'===*}; A=${UF_OUT#*$'\n'===$'\n'}
+[[ $B == "$A"$'\n'"kbool: image: loaded from "*$'\n'"pend=2" && $A == *"rc=6"$'\n'*"Bump 1 args=q"*" rc=5 Count=1"$'\n'*" rc=5" ]]
+uf_check "a static method as the first use (TLeaf.sm, TBase.Bump): loads the class, the call gets its arguments and rc [H20]" $?
+
+uf_run 'export KBOOL_IMAGE_LAZY=on; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e8.txt"; '"$DBG"' < "$FX/e8.txt"; x=$(TBase.new b1 n1; b1.Hello z); echo "sub=[${x//$'\''\n'\''/|}] parent=${_KKLASS_LAZY[TBase]:0:1}${_KKLASS_LAZY_DONE[TBase]-}"; TBase.new b2 n2; b2.Hello w; echo "rc=$? done=${_KKLASS_LAZY_DONE[TBase]-}"'
+[[ $UF_OUT == "kbool: image: loaded from"$'\n'"sub=[TBase.Create(n1)|TBase.Hello name=n1 args=z] parent=p"$'\n'"TBase.Create(n2)"$'\n'"TBase.Hello name=n2 args=w"$'\n'"rc=3 done=1" ]]
+uf_check "a first use in a subshell loads there only; the parent loads again at its own first use [H15]" $?
+
+uf_run 'export KBOOL_IMAGE_LAZY=on; set -eu; unset RESULT; readonly LC_ALL=C; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBG"' < "$FX/e.txt"; shopt -s nocasematch; TLeaf.new o2 c >/dev/null; o2.foo y || echo "foo rc=$?"; TPt.new p1; echo "ok $- pend=${#_KKLASS_LAZY[@]}"'
+[[ $UF_OUT == "kbool: image: loaded from"$'\n'"TLeaf.foo y name=c tag=leaf cr=["*"]"$'\n'"foo rc=4"$'\n'"ok "*" pend=1" && ${UF_OUT##*ok } == *e* && ${UF_OUT##*ok } == *u* ]]
+uf_check "a set -e / set -u / nocasematch caller under a readonly LC_ALL=C: the start hits, first uses load, the caller's options stay [H17]" $?
+
+# ---------------------------------------------------------------------------
+kt_test_section "032: a damaged text fails at its first use, the shell goes on"
+
+# (the image text changed in place: the start reads no size, the end mark of
+# TPt's text broken, a syntax error put into TAbs's)
+uf_run 'f=$FX/img/'"$V2"'; cp "$f" "$FX/v2.bak"; LC_ALL=C; IFS= read -r -d "" z < "$f"; z=${z/$'\''\n'\''__kk_lz_end=TPt/$'\''\n'\''__kk_lz_end=TPx}; z=${z/$'\''\n'\''__kk_lz_end=TAbs/$'\''\n'\''if then$'\''\n'\''__kk_lz_end=TAbs}; printf "%s" "$z" > "$f"; export KBOOL_IMAGE_LAZY=on; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBG"' < "$FX/e.txt"; TPt.new p1; echo "rc=$?"; TPt.new p2 2>/dev/null; echo "again rc=$?"; TAbs.new a1 2>"$FX/e2.txt"; echo "rc=$? state=${_KKLASS_LAZY[TAbs]:0:1} methods=${TAbs_class_methods+set}"; TLeaf.new o3 d >/dev/null; echo "leaf rc=$? alive"; cp "$FX/v2.bak" "$f"; while IFS= read -r l; do echo "${l##*: }"; done < "$FX/e2.txt"'
+[[ $UF_OUT == "kbool: image: loaded from"$'\n'"kklass: class TPt cannot be loaded: its text has no end mark (cut or damaged), not evaluated"$'\n'"rc=1"$'\n'"again rc=1"$'\n'"rc=1 state=f methods="$'\n'"leaf rc=0 alive"$'\n'*"syntax error near unexpected token "*$'\n'"the eval of its text failed (rc "*") or stopped before the end mark" ]]
+uf_check "a damaged lazy text: the start hits; its first use is rc 1 with one line on stderr, every later use too; other classes load" $?
+
+# ---------------------------------------------------------------------------
+kt_test_section "032: the undo of a lazy image (Q7), the registration (Q2)"
+
+# lzh chained on top of lzb (P loaded plainly: kklass's functions are P's, so
+# a wrapper of kk._lazy_need sees every load; the image holds no kklass code)
+uf_run 'export KBOOL_IMAGE_LAZY=on; '"$H"'; kk.uses lzb; VERBOSE_KKLASS=debug kk.image lzh 2>"$FX/e.txt"; '"$DBG"' < "$FX/e.txt"'
+[[ $UF_OUT == "kbool: image: no image"*$'\n'"kbool: image: wrote"* ]]
+uf_check "(lzh: a v2 image on top of lzb written)" $?
+uf_run 'export KBOOL_IMAGE_LAZY=on LZH_FAIL=1; '"$H"'; kk.uses lzb; eval "kk._lazy_need_real() $(declare -f kk._lazy_need | { read -r _; IFS= read -r -d "" b; printf "%s" "$b"; })"; kk._lazy_need() { echo "NEED $1 ${_KKLASS_LAZY[$1]:0:1}" >> "$FX/need.txt"; kk._lazy_need_real "$@"; }; : > "$FX/need.txt"; VERBOSE_KKLASS=debug kk.image lzh 2>"$FX/e.txt"; echo "rc=$?"; while IFS= read -r l; do [[ $l == *"undone"* ]] && echo "undone"; done < "$FX/e.txt"; echo "need=[$(< "$FX/need.txt")] entry=${_KKLASS_LAZY[TH]-none} text=${__kk_lz_TH-none}"'
+[[ $UF_OUT == "rc="*$'\n'"undone"$'\n'"need=[] entry=none text=none" ]]
+uf_check "a lazy image whose hook fails is undone: its class dropped, never loaded (no kk._lazy_need), its text gone [Q7]" $?
+
+# Q2: the registration a v2 start sourced (kk._lazy_regtext's lines) is the
+# state kk._lazy_reg makes from the same arguments
+uf_run 'export KBOOL_IMAGE_LAZY=on; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBG"' < "$FX/e.txt"; st() { declare -p TLeaf_parent_class; echo "${_KKLASS_LAZY[TLeaf]}"; declare -f TLeaf.new TLeaf.sm TLeaf.Bump; declare -F TLeaf.foo; }; a=$(st); e=${_KKLASS_LAZY[TLeaf]}; s=${e##*$'\''\037'\''}; t=$__kk_lz_TLeaf; kk._lazy_drop TLeaf; unset TLeaf_parent_class; declare -F TLeaf.new || echo dropped; __kk_lz_TLeaf=$t; kk._lazy_reg TLeaf TMid __kk_lz_TLeaf $s; echo "reg rc=$?"; b=$(st); [[ $a == "$b" ]] && echo same; TLeaf.new o4 >/dev/null; echo "rc=$?"'
+[[ $UF_OUT == "kbool: image: loaded from"$'\n'"dropped"$'\n'"reg rc=0"$'\n'"same"$'\n'"rc=0" ]]
+uf_check "the registration in the image equals kk._lazy_reg's (the parent scalar, the entry, the stubs) [Q2]" $?
+
+kt_test_log "032_ImageLazy.sh completed"

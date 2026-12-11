@@ -152,7 +152,7 @@ uf_run() {
     # kk._img__worth) lets the writer write them; a case sets its own in UF_ENV.
     UF_OUT="$(cd "$UF_FX/cwd" 2>/dev/null || cd "$UF_FX"; env -u KBOOL_HOME -u KBOOL_CONFIG -u VERBOSE_KKLASS -u KK_UNIT_DIR -u __KK_LOADED \
         -u USERPROFILE -u ProgramData -u PROGRAMDATA \
-        -u LOCALAPPDATA -u XDG_CACHE_HOME -u KBOOL_IMAGE -u KBOOL_IMAGE_DIR -u KBOOL_IMAGE_CHECK -u KBOOL_IMAGE_CHAIN \
+        -u LOCALAPPDATA -u XDG_CACHE_HOME -u KBOOL_IMAGE -u KBOOL_IMAGE_DIR -u KBOOL_IMAGE_CHECK -u KBOOL_IMAGE_CHAIN -u KBOOL_IMAGE_LAZY \
         HOME="$UF_FX/home" __KK_CFG_ETC="$UF_FX/etc/kbool" FX="$UF_FX" __KK_IMG_MINLOAD=0 "${UF_ENV[@]}" "$BASH" -c "$1" 2>&1)"
     UF_RC=$?
 }

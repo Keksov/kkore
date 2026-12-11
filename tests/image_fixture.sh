@@ -211,3 +211,153 @@ if_imgs() {
     done
     IF_IMGS=${IF_IMGS% }
 }
+
+# if_lazy DIR — the lazy-class fixture of 032 / 033 (LAZY_PLAN stage L1), on
+# top of if_build DIR: kklass copied (classes need it), the units below, the
+# helpers st.sh and lcmp.sh. Units:
+#   lzb   Pascal TBase (constructor, a static var and a static proc) <- TMid
+#         (override, destructor); defineClass TLeaf : TMid (a property, a
+#         method with a CR byte, a static method sm); abstract TAbs : TBase;
+#         serializable TPt; LZB_V, lzb.f
+#   lzc   kk.uses lzb; defineClass TSub : TMid (P's class: a chained image)
+#   lzd   kk.uses lzb; `kk.lazy --eager TDx`; defineClass TDx : TMid (an eager
+#         class over P's lazy TMid)
+#   lze   TE1 <- TE2 <- TE3 (defineClass), `kk.lazy --eager TE2`: TE1 eager
+#         as TE2's ancestor, TE3 lazy
+#   lzh   defineClass TH; a hook that fails when LZH_FAIL=1 (the undo)
+#   lzbad `kk.lazy --eager` without a class (a usage error)
+# st.sh MODE OUT [CODE] (in the child: FX) — MODE plain: kk.uses lzb; hit:
+# kk.image lzb, which must hit (else `no hit: …` and rc 6); CODE evaluated;
+# then every lazy class loaded (kk._lazy_need), the state dumped into OUT
+# (kk._img_state canon). lcmp.sh A B — cmp.sh's allow-list plus kklass's lazy
+# registry (a loaded class has a done flag, an eager build none).
+if_lazy() {
+    local fx=$1 u
+    cp "$UF_REAL"/kklass/*.sh "$fx/kklass/" || return 1
+    if_unit "$fx" lzb <<'EOF2'
+kk.uses kklass_pascal kklass_serializable || return
+class TBase
+    public
+        var Name
+        constructor Create
+        proc Hello
+        func Get
+        static var Count
+        static proc Bump
+end
+TBase.Create() { Name=${1:-anon}; echo "TBase.Create($*)"; }
+TBase.Hello() { echo "TBase.Hello name=$Name args=$*"; return 3; }
+TBase.Get() { RESULT="got:$Name"; }
+TBase.Bump() { Count=$(( ${Count:-0} + 1 )); echo "Bump $Count args=$*"; return 5; }
+build TBase
+class TMid : TBase
+    public
+        var Extra
+        override proc Hello
+        destructor Done
+end
+TMid.Hello() { echo "TMid.Hello"; inherited Hello "$@"; }
+TMid.Done() { echo "TMid.Done $Name"; }
+build TMid
+defineClass TLeaf TMid property Tag \
+    constructor 'Tag=leaf; echo "TLeaf ctor[$*]"; parent.constructor "$@"' \
+    method foo $'echo "TLeaf.foo $* name=$Name tag=$Tag cr=[\r]"; return 4' \
+    static_method sm 'echo "TLeaf.sm $*"; return 6'
+class TAbs : TBase
+    public
+        abstract func Area
+end
+build TAbs
+defineSerializableClass TPt "" ":" string property x property y
+LZB_V=1
+lzb.f() { echo "lzb.f"; }
+EOF2
+    if_unit "$fx" lzc <<'EOF2'
+kk.uses lzb || return
+defineClass TSub TMid property Sub method bar 'echo "TSub.bar $Sub"'
+LZC_V=2
+EOF2
+    if_unit "$fx" lzd <<'EOF2'
+kk.uses lzb || return
+kk.lazy --eager TDx || return
+defineClass TDx TMid method dx 'echo "TDx.dx $*"'
+EOF2
+    if_unit "$fx" lze <<'EOF2'
+kk.uses kklass || return
+kk.lazy --eager TE2 || return
+defineClass TE1 "" method a 'echo "TE1.a"'
+defineClass TE2 TE1 method b 'echo "TE2.b"'
+defineClass TE3 TE2 method c 'echo "TE3.c"'
+EOF2
+    if_unit "$fx" lzh <<'EOF2'
+kk.uses kklass || return
+defineClass TH "" method h 'echo "TH.h"'
+lzh._s() { [[ ${LZH_FAIL-} != 1 ]] || return 5; return 0; }
+kk.settings lzh._s || return
+EOF2
+    if_unit "$fx" lzbad <<'EOF2'
+kk.lazy --eager || return
+LZBAD_V=1
+EOF2
+    if_unit "$fx" lzi <<'EOF2'
+kk.uses lzb || return
+TMid.new gm igor >/dev/null
+LZI_V=1
+EOF2
+    if_unit "$fx" lzp <<'EOF2'
+kk.uses kklass || return
+defineClass TV "" method draw 'echo "TV.draw"'
+defineClass TVr TV method look 'echo "TVr.look"'
+TV_cache=hello
+declare -gA TV_map=([a]=1)
+lzp.show() { echo "cache=[${TV_cache-}] map=[${TV_map[a]-}]"; }
+lzp._s() { LZP_SEEN=${TV_cache-none}; return 0; }
+kk.settings lzp._s LZP_SEEN || return
+EOF2
+    if_unit "$fx" lzq <<'EOF2'
+kk.uses kklass || return
+defineClass TQ "" method q 'echo "TQ.q"'
+lzq._s() { LZQ_N=${#TQ_class_methods[@]}; return 0; }
+kk.settings lzq._s LZQ_N || return
+EOF2
+    if_unit "$fx" lzq2 <<'EOF2'
+kk.uses kklass || return
+kk.lazy --eager TQ2 || return
+defineClass TQ2 "" method q 'echo "TQ2.q"'
+lzq2._s() { LZQ2_N=${#TQ2_class_methods[@]}; return 0; }
+kk.settings lzq2._s LZQ2_N || return
+EOF2
+    if_unit "$fx" lzw <<'EOF2'
+kk.uses kklass || return
+defineClass TW1 "" method w 'echo "TW1.w kk._lazy_load"'
+defineClass TW2 "" method w 'echo "TW2.w"'
+defineClass TW3 "" method w 'echo "TW3.w"'
+defineClass TW4 "" method w 'echo "TW4.w"'
+defineClass TW5 "" method w 'echo "TW5.w"'
+EOF2
+    cat > "$fx/st.sh" <<'EOF2'
+source "$FX/kbool.sh" || exit 9
+if [[ $1 == plain ]]; then
+    kk.uses lzb || exit 8
+else
+    VERBOSE_KKLASS=debug kk.image lzb 2>"$2.err" || exit 7
+    while IFS= read -r l; do [[ $l == *"image: loaded from"* ]] && break; done < "$2.err"
+    [[ $l == *"image: loaded from"* ]] || { echo "no hit: $(< "$2.err")"; exit 6; }
+fi
+eval "${3-}"
+for c in "${!_KKLASS_LAZY[@]}"; do kk._lazy_need "$c" || echo "need $c failed"; done
+unset c l
+kk._image_lib || exit 9
+kk._img_state "$2" canon
+EOF2
+    cat > "$fx/lcmp.sh" <<'EOF2'
+source "$FX/kbool.sh" || exit 9
+kk._image_lib || exit 9
+__KK_IMG_CMPV=(__KK_UNIT_BOT __KK_UNIT_PID __KK_UNIT_IDX __KK_UNIT_CAND __KK_UNIT_IDX_OK __KK_UNIT_RES
+    __KK_UNIT_HIT __KK_FILE_PWD BASH_CMDS PPID _KKLASS_LAZY _KKLASS_LAZY_DONE "__KK_SITE_Z0*")
+__KK_IMG_CMPCR=1
+kk._img_cmp "$1" "$2" set
+echo "cmp rc=$? $__KK_IMG_DIFF"
+EOF2
+    touch -t 202001010000 "$fx"/kklass/*.sh "$fx"/kcl/*/*.sh || return 1
+}

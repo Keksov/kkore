@@ -212,6 +212,18 @@ kk.settings greet._settings; echo "rc=$?"    # => rc=2
 # 2> kk.settings greet._settings: not inside a unit's load
 ```
 
+### `kk.lazy --eager CLASS...` — keep a class eager in a lazy image
+
+Only for images of format v2 (`KBOOL_IMAGE_LAZY=on`, under `kk.image` below): a class
+named here is loaded at the start through the image (with its ancestors) instead of at
+its first use. Call it in the unit file, for a class whose tables something reads before
+any call of it. Recorded under the unit being loaded, dropped with it; a class of another
+unit counts too, a name that is no class of the image is ignored. Without an image, or
+with `KBOOL_IMAGE_LAZY=off`, it only records. rc 0; rc 2 (printed) outside a unit's load
+or in a subshell of it, and for a usage error (no `--eager`, no CLASS, a CLASS that is
+not a name), which also taints the unit. In a chained image it cannot make a class of the
+units loaded before eager (their image is written already).
+
 ### `kk.image UNIT...` — load images
 
 `kk.image UNIT...` loads the same units as `kk.uses UNIT...` and returns the same rc. The
@@ -281,6 +293,7 @@ next start hits. What to know:
 | `KBOOL_IMAGE_DIR=DIR` | the image folder (absolute). Default: `$XDG_CACHE_HOME/kbool/image/v1`, else `~/.cache/kbool/image/v1` on Linux, macOS and BSD; on Git-bash, MSYS2 and Cygwin `%LOCALAPPDATA%\kbool\image\v1`, else `%USERPROFILE%\AppData\Local\…`, else `~/.cache/…`. Root uses images only under `KBOOL_IMAGE_DIR` |
 | `KBOOL_IMAGE_CHECK=stat\|dates\|hash` | how a changed file is noticed (below). Default `stat` on Linux, macOS and BSD, `dates` on the Windows runtimes; another value means the default |
 | `KBOOL_IMAGE_CHAIN=on\|off` | `on` (default): an image may sit on top of units loaded before `kk.image` (below); `off`: then a plain `kk.uses` |
+| `KBOOL_IMAGE_LAZY=on\|off` | `off` (default): image format v1, every class loaded at the start; `on`: format v2, **lazy classes** (below), in an image file of its own (both stay valid side by side); another value means `off` |
 | `VERBOSE_KKLASS=debug` | one `kbool: image: …` line on stderr for every decision (hit, miss, why no image) |
 
 **What makes an image valid.** Each image belongs to one *key*: the kbool folder, the bash
@@ -344,6 +357,41 @@ noticed, and one inside an array index or an integer value can end the script (t
 no checksum). The image folder is pruned on every write: images older than 30 days or of
 a removed kbool tree, more than 8 per request and earlier units, 16 per request name, 64
 or 256 MB per folder.
+
+**Lazy classes (`KBOOL_IMAGE_LAZY=on`, format v2).** A start through a v2 image does
+not create the classes' tables and methods: each class the load built gets its parent
+name, one small stub per `CLASS.*` function and an entry in kklass's lazy registry; its
+tables and functions are kept as one text that is evaluated at the class's first use
+(`TFoo.new`, a static method, any `TFoo.*` call), its ancestors first. What a class does
+after that is what it does without an image. A class stays **eager** (loaded at the start,
+as in v1) when it has a live instance, a readonly, exported or nameref variable or an
+associative key that is not plain, when the load redefined a function of it (chaining),
+when it has no `CLASS.*` function, when it is an ancestor of an eager class, and when a
+unit names it:
+
+```bash
+kk.unit myunit
+kk.uses tstringlist
+kk.lazy --eager TMyTable      # its tables are read before any call of it
+```
+
+`kk.lazy --eager CLASS...` works only inside a unit's load (rc 2 otherwise; a usage error
+taints the unit); it is recorded under the unit and dropped with it, and a name that is
+no class of the image is ignored. A damaged class text fails at that class's first use
+(rc 1, one line on stderr: `kklass: class TFoo cannot be loaded: …`), not at the start.
+A function of a stub's name in the caller's shell means a plain `kk.uses`, as for any
+other name of the image. Only kklass's own tables of a class ride in its text; a unit's
+other variables named after a class (`TFoo_cache`) stay eager. Chaining works in both
+directions: a v2 image over units loaded before loads what it needs of them at the start
+(the classes an eager class derives from and those of instances the new units made —
+also under `kk.image --path`, and when a later check turns the start into a plain
+`kk.uses`, which loads them too); `KBOOL_IMAGE_LAZY=off` over units whose lazy classes are
+not all loaded (they came from a v2 image) is a plain `kk.uses`. A read of a lazy class's
+table or static variable before any call of the class (`${TFoo_static_Count}`) finds
+nothing: name such a class in `kk.lazy --eager`. A settings hook that reads a class's
+tables makes the writer refuse the lazy image (its simulated start runs the hooks before
+any class is loaded) until the class is named there. The image folder keeps its name
+`…/image/v1` for both formats.
 
 **Limits.**
 

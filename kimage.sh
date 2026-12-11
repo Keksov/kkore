@@ -137,14 +137,34 @@
 # request (--forget of a request whose 64-character name is another's);
 # __kk_img_stime = the second the stamps were taken in (the racy rule of the
 # whole-second flavours).
+#
+# The format v2 (KBOOL_IMAGE_LAZY=on; LAZY_PLAN stage L1) is v1 with lazy
+# classes (kk._img__lazy decides which, and makes their part):
+#   # kbool image v2 N P V                           (the key says v2 as well: another file)
+#   __kk_img_units=… __kk_img_classes=… __kk_img_wtime=… __kk_img_lzf=…
+#                                                    the stub names, <US>-joined (the clash check)
+#   __kk_img_base=(…)                                chained: `l` entries first (KIND l, NAME a
+#                                                    class of P to load before the base check)
+#   #V<US>NAME<US>…                                  also the lazy classes' variables and texts
+#   __kk_img_fns=(…)                                 also the lazy classes' functions (the undo
+#                                                    unsets their stubs)
+#   <functions>, <variables>                         but those of the lazy classes
+#   <final block>                                    as in v1, then per lazy class:
+#     declare -g __kk_lz_CLASS='TEXT'                its variables (kklass.sh "Lazy classes": the
+#                                                    `declare -g` forms), its functions, the end
+#                                                    mark `__kk_lz_end=CLASS`
+#     declare -g CLASS_parent_class=PARENT           kklass kk._lazy_regtext: the registration
+#     CLASS.NAME() { kk._lazy_load CLASS || return; CLASS.NAME "$@"; }   (a stub each)
+#     _KKLASS_LAZY[CLASS]=ENTRY
+#   <kkore registration>, hooks, end mark            as in v1
 
 
 
 declare -g __KK_IMG_SKIP=" _ __kk_ft BASHPID BASH_MONOSECONDS BASH_TRAPSIG BASH_ARGC BASH_ARGV BASH_ARGV0 BASH_COMMAND BASH_LINENO BASH_REMATCH BASH_SOURCE BASH_SUBSHELL EPOCHREALTIME EPOCHSECONDS FUNCNAME HISTCMD LINENO PIPESTATUS RANDOM SECONDS SRANDOM COLUMNS LINES RESULT "
 # the writer's kkore classes: held as element deltas (the base list) / never held
 declare -ga __KK_IMG_REGA=(__KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES
-    __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES)
-declare -g __KK_IMG_REG=" __KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES "
+    __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES __KK_UNIT_EAGER)
+declare -g __KK_IMG_REG=" __KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES __KK_UNIT_EAGER "
 # (and kklass's verdict on $0, __KK_SITE_Z0 / __KK_SITE_Z0P — kk._class_site
 # makes it again for every other $0: an image written under `bash -c … A`
 # that held it made a chained writer under `bash -c … B` see the load
@@ -1236,7 +1256,8 @@ kk._img__kidms() {
 # does not fit or does not apply.
 kk._img__kidsim() {
     local __kk_img_key="" __kk_img_vs="" __kk_img_nonce="" __kk_img_wtime="" __kk_img_end="" __kk_img_stamp="" __kk_img_stime="" __kk_img_i="" \
-          __kk_im_img=$__kk_im9_img __kk_im_dir=$__kk_im9_dir __kk_im_name=$__kk_im9_nm __kk_im_why="" __kk_im_caller=$__kk_im9_cl __kk_im_y
+          __kk_im_img=$__kk_im9_img __kk_im_dir=$__kk_im9_dir __kk_im_name=$__kk_im9_nm __kk_im_why="" __kk_im_caller=$__kk_im9_cl __kk_im_y \
+          __kk_img_lzf="" __kk_im_fv=v1
     local -a __kk_img_files=() __kk_img_edges=() __kk_img_reqf=() __kk_img_units=() __kk_img_classes=() \
           __kk_img_fns=() __kk_img_ro=() __kk_img_base=() __kk_img_hooks=() __kk_im_pl=() __kk_img_k=() __kk_img_v=()
     # the allow-list of the compare (kk._img_cmp … xproc): the loader's frame
@@ -1248,8 +1269,14 @@ kk._img__kidsim() {
     # another one in the writer only), kkore's scratch names (__kk_*: its
     # functions' locals; one that leaks to the global scope holds whatever the
     # last call left)
+    # (and kklass's lazy registry — LAZY_PLAN H12: a class loaded from its
+    # text has a done flag, an eager build none; the texts are __kk_*)
     local -a __KK_IMG_XV=(__KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_PID __KK_UNIT_IDX __KK_UNIT_CAND __KK_UNIT_IDX_OK __KK_UNIT_RES __KK_UNIT_HIT __KK_SITE_Z0 __KK_SITE_Z0P
-        __KK_FILE_PWD __KK_UNIT_SRC BASH_CMDS PPID SHLVL OLDPWD SHELLOPTS BASHOPTS COMP_WORDBREAKS OSTYPE '-' '__kk_*')
+        __KK_FILE_PWD __KK_UNIT_SRC BASH_CMDS PPID SHLVL OLDPWD SHELLOPTS BASHOPTS COMP_WORDBREAKS OSTYPE '-' '__kk_*'
+        _KKLASS_LAZY _KKLASS_LAZY_DONE)
+    # (the format of the image: its line 1, which the writer wrote)
+    { IFS= read -r -N 32 __kk_im_y < "$__kk_im9_img"; } 2>/dev/null || :
+    if [[ $__kk_im_y == "# kbool image v2 "* ]]; then __kk_im_fv=v2; fi
     # (a default reason first: a fatal error below ends this subshell before
     # it writes one — kk._img_kid then names the rc)
     umask 077; { printf "(started)" > "$__kk_im9_o.why"; } 2>/dev/null; umask "$__kk_im9_um"
@@ -1278,6 +1305,22 @@ kk._img__kidsim() {
         return 1
     fi
     { printf '%s %s\n' "$__kk_im_t0" "$EPOCHREALTIME" > "$__kk_im9_o.ht"; } 2>/dev/null
+    # (format v2: as the start left them — its hooks run —, every live
+    # instance's class is built (critic I1); H12: then every lazy class
+    # loaded — the writer's state is eager)
+    local __kk_imi_ic=""
+    if [[ $__kk_im_fv == v2 ]] && ! kk._img__instchk; then
+        { printf '%s' "$__kk_imi_ic" > "$__kk_im9_o.why"; } 2>/dev/null
+        return 1
+    fi
+    if [[ $__kk_im_fv == v2 && ${__KKLASS_TABLES[@]@a} == A && -n ${_KKLASS_LAZY[*]+x} ]]; then
+        for __kk_im_y in "${!_KKLASS_LAZY[@]}"; do
+            if ! kk._lazy_need "$__kk_im_y" 2>/dev/null; then
+                { printf 'the lazy class %s does not load from its text' "$__kk_im_y" > "$__kk_im9_o.why"; } 2>/dev/null
+                return 1
+            fi
+        done
+    fi
     for __kk_im_y in "${!__KK_SETTINGS_VARS[@]}"; do
         [[ ! -R $__kk_im_y && ${!__kk_im_y@a} != *[aA]* ]] || continue
         if [[ ${!__kk_im_y-} == "$$" || ${!__kk_im_y-} == "$BASHPID" ]]; then printf -v "$__kk_im_y" '%s' "$__kk_im9_wp"; fi
@@ -1288,6 +1331,24 @@ kk._img__kidsim() {
         if [[ -n $__kk_im_x4 ]]; then PS4=$__kk_im_p4; else unset PS4; fi
     fi
     kk._img_state "$__kk_im9_o.sim" xproc
+    return 0
+}
+# kk._img__instchk — the simulations' check of a start (format v2; critic
+# I1): every live instance (kklass kk._live_instance) has its class's method
+# table — an instance method goes through kk._exec, no stub loads its class.
+# rc 1 with the reason in the caller's __kk_imi_ic. Writer-side (forks).
+kk._img__instchk() {
+    local __kk_ii_n __kk_ii_m __kk_inst_cls="" IFS=$'\n'
+    [[ ${__KKLASS_TABLES[@]@a} == A ]] && declare -F kk._live_instance >/dev/null || return 0
+    for __kk_ii_n in $(compgen -A variable -X '!*_class'); do
+        __kk_ii_n=${__kk_ii_n%_class}
+        kk._live_instance "$__kk_ii_n" || continue
+        __kk_ii_m=${__kk_inst_cls}_class_methods
+        if [[ -z ${!__kk_ii_m@a} ]]; then
+            __kk_imi_ic="the class $__kk_inst_cls of the live instance $__kk_ii_n is not built after the start (a lazy class an instance method needs)"
+            return 1
+        fi
+    done
     return 0
 }
 kk._img__kidfit() {
@@ -1399,11 +1460,11 @@ kk._img__rbase() {
     for (( __kk_imr_x = 1; __kk_imr_x < ${#__kk_imw_P[@]}; __kk_imr_x++ )); do
         __kk_imr_t=$(( __kk_imr_t + ${#__kk_imw_P[__kk_imr_x]} ))
     done
-    # (line 1: `# kbool image v1 N P V` — the plain line's length P stays, V
+    # (line 1: `# kbool image v1 N P V`, v2 in format v2 — the plain line's length P stays, V
     # is the variables' line, __kk_imw_P[1])
     __kk_imr_l0=${__kk_imw_P[0]%%$'\n'*}
-    __kk_imr_l0=${__kk_imr_l0#"# kbool image v1 "* }
-    __kk_imr_l0="# kbool image v1 ${#__kk_imr_h} ${__kk_imr_l0%% *} ${#__kk_imw_P[1]}"$'\n'
+    __kk_imr_l0=${__kk_imr_l0#"# kbool image ${__kk_im_fv:-v1} "* }
+    __kk_imr_l0="# kbool image ${__kk_im_fv:-v1} ${#__kk_imr_h} ${__kk_imr_l0%% *} ${#__kk_imw_P[1]}"$'\n'
     __kk_imr_t=$(( __kk_imr_t + ${#__kk_imr_l0} + ${#__kk_imr_h} ))
     # (SIZE: the third field of the plain line, 12 digits — the length stays)
     __kk_imr_l0+=${__kk_imr_h%%"$__KK_SEP"*}$__KK_SEP
@@ -1936,6 +1997,15 @@ kk._img__before2() {
     # texts — under umask 077 from here on; the caller's umask is set back for
     # the load itself, kk._img_write; critic L6)
     if [[ -n $__kk_imw_why ]]; then __kk_imw_nohold=1; return 1; fi
+    # (format v2) lazy classes of the units loaded before that are not loaded
+    # yet: every one is loaded now, before the snapshot (LAZY_PLAN H13, Q4) —
+    # else this load could load one of them, which would then land in this
+    # image's delta. (Format v1 never gets here so: kimghit.sh kk._image_prep.)
+    if [[ -n $__kk_im_pn && ${__KKLASS_TABLES[@]@a} == A && -n ${_KKLASS_LAZY[*]+x} ]]; then
+        if ! kk._lazy_pre "${!_KKLASS_LAZY[@]}" 2>/dev/null; then
+            __kk_imw_why="a lazy class of the units loaded before cannot be loaded"; return 1
+        fi
+    fi
     # every variable before (the hook VARs are put back from these records)
     kk._img_pre "$__kk_imw_t.v0" __kk_imw_pre
     for __kk_imb_x in "${!__kk_imw_pre[@]}"; do
@@ -2128,6 +2198,12 @@ kk._img__build() {
           __kk_imk_nf=() __kk_imk_base=() __kk_imk_reg=() __kk_imk_hooks=() __kk_imk_edges=() __kk_imk_files=() \
           __kk_imk_rf=() __kk_imk_dtxt=() __kk_imk_c1=()
     local -A __kk_imk_nu=() __kk_imk_hv=() __kk_imk_post=() __kk_imk_seen=() __kk_imk_pu=() __kk_imk_inv=() __kk_imk_invf=()
+    # (format v2, kk._img__lazy: the lazy classes, their text variables, their
+    # stub names; their functions and variables as sets; the lazy part of the
+    # text. The function check's verdict and text: kk._img__fnchk)
+    local -a __kk_imk_lz=() __kk_imk_lzn=() __kk_imk_lzf=() __kk_imk_lzdb=()
+    local -A __kk_imk_lzfa=() __kk_imk_lzv=()
+    local __kk_imk_lzp="" __kk_imk_rw="" __kk_imk_fnt=""
     # chained (§7.7): units were loaded before (the prior set P, kimghit.sh
     # kk._image_prior): the image holds this call's delta, deltas on the
     # pre-existing slots it changed included, checked by a fresh process
@@ -2387,6 +2463,14 @@ kk._img__build() {
     __kk_imw_pr+=", load $__kk_imw_ms"
     kk._img__ms "${__kk_imw_tp[2]}" "$EPOCHREALTIME"
     __kk_imw_pr+=", delta $__kk_imw_ms"
+    # format v2 (KBOOL_IMAGE_LAZY=on): which classes ride lazy, their texts
+    if [[ $__kk_im_fv == v2 ]]; then
+        __kk_imk_x=$EPOCHREALTIME
+        kk._img__lazy 2>/dev/null || return 1
+        for __kk_imk_y in "${__kk_imk_lzdb[@]}"; do kk._image_dbg "lazy: $__kk_imk_y"; done
+        kk._img__ms "$__kk_imk_x" "$EPOCHREALTIME"
+        __kk_imw_pr+=", lazy ${#__kk_imk_lz[@]} of ${#__kk_imk_cls[@]} classes $__kk_imw_ms"
+    fi
     # the simulated image start (§5.2): unchained, in a subshell, now; chained,
     # in a fresh process, once the image is written into its temp file
     if (( ! __kk_imk_ch )); then
@@ -2481,11 +2565,31 @@ kk._img__build() {
 # it, the subshell puts the table of before the load back, and the hooks must
 # make it the table of after the load.
 kk._img__sim() {
-    local __kk_imi_d="" __kk_imi_k
+    local __kk_imi_d="" __kk_imi_k __kk_imi_m="" __kk_imi_ic="" __KK_IMG_CMPCR=${__KK_IMG_CMPCR-}
     local -a __KK_IMG_XV=("${__KK_IMG_XV[@]}" BASH_CMDS)
+    # (format v2 with lazy classes, H12: the loader's registry and the texts
+    # are no state to compare — a loaded class has a done flag the eager build
+    # has not —; the dumps are canon and compared as sets: a table evaluated
+    # from a text may list its keys in another order; a CR of a function text
+    # that kk._fn_text_cr rewrote prints as ''<CR>'' after its round trip)
+    if [[ -n $__kk_imk_lzp ]]; then
+        __kk_imi_m=canon __KK_IMG_CMPCR=1
+        __KK_IMG_XV+=(_KKLASS_LAZY _KKLASS_LAZY_DONE '__kk_lz_*')
+    fi
     kk._img_pidvars "$__kk_imw_pid"
-    kk._img_state "$__kk_imw_t.end"
+    kk._img_state "$__kk_imw_t.end" $__kk_imi_m
     (
+        # format v2 (H12): the lazy classes as a start leaves them — their
+        # variables and functions gone, the lazy part of the text evaluated
+        # (loaded after the hooks, below)
+        if [[ -n $__kk_imk_lzp ]]; then
+            unset -v "${!__kk_imk_lzv[@]}"
+            unset -f "${!__kk_imk_lzfa[@]}"
+            if ! eval "$__kk_imk_lzp"; then
+                printf 'the lazy part of the image text does not evaluate' > "$__kk_imw_t.diff"
+                exit 1
+            fi
+        fi
         if ! kk._img_reset __kk_imw_pre "${!__KK_SETTINGS_VARS[@]}"; then
             printf 'a settings hook variable is readonly (%s): it cannot be put back' "${__KK_IMG_RO% }" > "$__kk_imw_t.diff"
             exit 1
@@ -2514,9 +2618,25 @@ kk._img__sim() {
                 exit 1
             fi
         fi
+        # (as a start leaves them, the hooks run — critic I2: a hook that
+        # reads a lazy class's table finds nothing there): every live
+        # instance's class is built (critic I1); then every lazy class
+        # loaded, the compare sees what the texts make
+        if [[ -n $__kk_imk_lzp ]]; then
+            if ! kk._img__instchk; then
+                printf '%s' "$__kk_imi_ic" > "$__kk_imw_t.diff"
+                exit 1
+            fi
+            for __kk_imi_k in "${__kk_imk_lz[@]}"; do
+                if ! kk._lazy_need "$__kk_imi_k"; then
+                    printf 'the lazy class %s does not load from its text' "$__kk_imi_k" > "$__kk_imw_t.diff"
+                    exit 1
+                fi
+            done
+        fi
         kk._img_pidpair "$__kk_imw_pid"
-        kk._img_state "$__kk_imw_t.sim"
-        if ! kk._img_cmp "$__kk_imw_t.end" "$__kk_imw_t.sim"; then
+        kk._img_state "$__kk_imw_t.sim" $__kk_imi_m
+        if ! kk._img_cmp "$__kk_imw_t.end" "$__kk_imw_t.sim" ${__kk_imi_m:+set}; then
             printf '%s' "$__KK_IMG_DIFF" > "$__kk_imw_t.diff"
             exit 1
         fi
@@ -2590,7 +2710,6 @@ kk._img__loop() {
     __kk_imw_P+=("__kk_img_k=($__kk_imz_a) __kk_img_v=($__kk_imz_b)"$'\n'"for __kk_img_i in \"\${!__kk_img_k[@]}\"; do $1[\${__kk_img_k[__kk_img_i]}]=\${__kk_img_v[__kk_img_i]}; done"$'\n')
 }
 
-# kk._img__text — the image text into __kk_imw_P (kk._img__build's lists).
 # kk._img__rwbug — rc 0 when this bash's `declare -f` prints `1<> FILE` as
 # `<> FILE` (bash 5.1 and 5.2; 5.3 prints `1<>`): the text would read back
 # as fd 0. Then __kk_imj_rw0=1 when it prints fd 0's `0<> FILE` as `0<> FILE`
@@ -2647,15 +2766,15 @@ kk._img__rwfix() {
     done
     return 0
 }
-kk._img__text() {
-    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
-    local IFS=$'\n' __kk_imj_s __kk_imj_x __kk_imj_v __kk_imj_rw=0 __kk_imj_rw0=0 __kk_imj_at __kk_imj_fl __kk_imj_l0 __kk_imj_l1 __kk_imj_l2 \
-          __kk_imj_l3 __kk_imj_l4 __kk_imj_fn="" __kk_imj_cr __kk_imj_c __kk_imj_p __kk_imj_w=$EPOCHSECONDS __kk_imj_n=0
-    local -a __kk_imj_kv=() __kk_imj_ch=() __kk_imj_ps=() __kk_imj_af=("${__kk_imk_nf[@]}" "${__kk_imk_rf[@]}")
-    local -A __kk_imj_isro=()
-    # the functions (new ones, and — chained — the earlier ones this call
-    # redefined: their earlier text is in the base list), CR-rewritten where
-    # this parser drops CR (IMG-D7)
+# kk._img__fnchk — the image's functions (new ones and, chained, the earlier
+# ones this call redefined) checked as a whole, once per writer (format v2:
+# kk._img__lazy calls it first, its texts need the verdict; else
+# kk._img__text): their `declare -f` text into __kk_imk_fnt, __kk_imk_rw = 1
+# when every bare ` <> ` is to be written ` 1<> ` (below), else 0; rc 1
+# (__kk_imw_why) when no image can hold them.
+kk._img__fnchk() {
+    local __kk_imj_fn="" __kk_imj_rw0=0
+    local -a __kk_imj_af=("${__kk_imk_nf[@]}" "${__kk_imk_rf[@]}")
     if (( ${#__kk_imj_af[@]} )); then
         declare -f "${__kk_imj_af[@]}" > "$__kk_imw_t.fn" 2>/dev/null
         read -r -N 268435456 __kk_imj_fn < "$__kk_imw_t.fn" || :
@@ -2671,7 +2790,7 @@ kk._img__text() {
     # ` 1<> ` instead, when every function holding ` <> ` reads back right
     # (kk._img__rwfix; I4). A ` <> ` that is no redirection (a string) fails
     # that check: no image, a hold
-    __kk_imj_rw=0
+    __kk_imk_rw=0
     if [[ $__kk_imj_fn == *' <> '* ]] && kk._img__rwbug; then
         if (( ! __kk_imj_rw0 )); then
             __kk_imw_why="bash $BASH_VERSION prints \`1<> FILE\` as \`<> FILE\` (fd 0 when read back), and fd 0's \`0<> FILE\` bare too: a function text with \` <> \` cannot be told apart — no image"; return 1
@@ -2679,7 +2798,23 @@ kk._img__text() {
         if ! kk._img__rwfix; then
             __kk_imw_why="bash $BASH_VERSION prints \`1<> FILE\` as \`<> FILE\` (fd 0 when read back), and a function text with \` <> \` does not read back with \` 1<> \`: no image"; return 1
         fi
-        __kk_imj_rw=1
+        __kk_imk_rw=1
+    fi
+    __kk_imk_fnt=$__kk_imj_fn
+    return 0
+}
+
+# kk._img__fnt ARRAY -> __kk_imj_fn (the caller's): the `declare -f` text of
+# the functions the caller's array ARRAY names (__kk_imj_fn non-empty: that
+# text, read already), CR-rewritten where this parser drops CR (IMG-D7). rc 1
+# (__kk_imw_why) when a CR cannot be kept. (No ` <> ` rewrite: the caller's.)
+kk._img__fnt() {   # ARRAY
+    local -n __kk_imt_a=$1
+    local __kk_imj_cr __kk_imj_c __kk_imj_p __kk_imj_i __kk_imj_f __kk_imj_crt=""
+    local -a __kk_imj_ch=() __kk_imj_ok=()
+    if [[ -z $__kk_imj_fn ]] && (( ${#__kk_imt_a[@]} )); then
+        declare -f "${__kk_imt_a[@]}" > "$__kk_imw_t.fn" 2>/dev/null
+        read -r -N 268435456 __kk_imj_fn < "$__kk_imw_t.fn" || :
     fi
     printf -v __kk_imj_cr '\r'
     if [[ $__kk_imj_fn == *"$__kk_imj_cr"* ]]; then
@@ -2691,10 +2826,8 @@ kk._img__text() {
             # which functions: `declare -f` by 64 names, then one by one in a
             # chunk with a CR (the text itself cannot be cut at function
             # boundaries reliably: a string literal may hold "\n}\n")
-            local -a __kk_imj_ok=()
-            local __kk_imj_i __kk_imj_f __kk_imj_crt=""
-            for (( __kk_imj_i = 0; __kk_imj_i < ${#__kk_imj_af[@]}; __kk_imj_i += 64 )); do
-                __kk_imj_ch=("${__kk_imj_af[@]:__kk_imj_i:64}")
+            for (( __kk_imj_i = 0; __kk_imj_i < ${#__kk_imt_a[@]}; __kk_imj_i += 64 )); do
+                __kk_imj_ch=("${__kk_imt_a[@]:__kk_imj_i:64}")
                 declare -f "${__kk_imj_ch[@]}" > "$__kk_imw_t.fn" 2>/dev/null
                 __kk_imj_c=""
                 read -r -N 268435456 __kk_imj_c < "$__kk_imw_t.fn" || :
@@ -2719,6 +2852,325 @@ kk._img__text() {
             __kk_imj_fn+=$__kk_imj_crt
         fi
     fi
+    return 0
+}
+
+# kk._img__lazy — format v2 (KBOOL_IMAGE_LAZY=on, LAZY_PLAN stage L1): which
+# classes of this call's units ride lazy, and the lazy part of the text, into
+# kk._img__build's lists: __kk_imk_lz (the classes), __kk_imk_lzn (their text
+# variables __kk_lz_CLASS: the variables' line lists them), __kk_imk_lzf
+# (the stub names: the clash check's), __kk_imk_lzfa / __kk_imk_lzv (their
+# functions and variables, as sets: kk._img__text leaves them out of the
+# eager part), __kk_imk_lzp (the lazy part); chained, `l` entries at the head
+# of the base list (__kk_imk_base); __kk_imk_lzdb: a debug line per class
+# made eager by a rule of the text (below). rc 1 (__kk_imw_why) only when the
+# function texts cannot be made (kk._img__fnchk / kk._img__fnt: no image).
+#
+# A class is a candidate when this load built it (its ${C}_class_methods is
+# one of the new variables, kklass registered its source). It stays eager:
+#   - its unit (any unit loaded) names it in `kk.lazy --eager` (kuse.sh);
+#   - it has a live instance (kklass kk._live_instance), or a variable of it
+#     is readonly, exported or a nameref, or an associative key of it is not
+#     plain (__KK_IMG_PLAIN: the one-statement text form takes plain keys);
+#   - this load redefined one of its functions (chained), or it has no
+#     CLASS.* function to stub;
+#   - its text breaks a rule (asserted per text, Q1 and L0's M4: no
+#     `kk._lazy_load` in it, every stub name defined by it, no CR byte where
+#     this parser drops CR) or kk._lazy_regtext refuses it (a debug line);
+#   - it is an ancestor of an eager class (the rule of decision 2c: an eager
+#     class has eager ancestors).
+# A lazy class takes its variables (the new ones whose longest registered
+# class prefix is CLASS and whose rest is one of kklass's per-class tables,
+# kk._lazy_classvar — every other CLASS_* variable of a unit stays eager;
+# an instance's X_class / X_data aside) and its
+# functions (CLASS.*, __kkm.CLASS.*, __kkc.CLASS) into its text, in the forms
+# of kklass.sh "Lazy classes" (`declare -g…`; ${CLASS}_parent_class is the
+# registration's), the end mark last; the text goes into `declare -g
+# __kk_lz_CLASS='…'`, followed by the registration kklass's kk._lazy_regtext
+# makes (LAZY_PLAN Q2): the parent scalar, a stub per CLASS.* function but
+# the CLASS.__static_* bodies (Q1), the _KKLASS_LAZY entry.
+# Chained: the classes of the units loaded before that an eager class of
+# this image derives from, that a live instance this load made belongs to
+# (its methods go through kk._exec, not a stub — critic I1), each with its
+# ancestors, or whose variables or functions the base list names, as
+# `l<US>CLASS<US><US>=<US>` entries: a start loads them (if lazy) before it
+# checks the base (kimghit.sh kk._image__fits). `kk.lazy --eager` cannot
+# make a class of the units loaded before eager (their image is written).
+kk._img__lazy() {
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local - IFS=$'\n' __kk_iml_x __kk_iml_c __kk_iml_y __kk_iml_k __kk_iml_t __kk_iml_q __kk_iml_at __kk_iml_cr __kk_iml_p="" \
+          __kk_iml_dr=0 __kk_iml_s __kk_iml_n __kk_inst_cls="" __kk_imj_fn __kk_iml_part=""
+    local -a __kk_iml_a=() __kk_iml_b=() __kk_iml_st=() __kk_iml_l=() __kk_iml_ks=() __kk_iml_vs=()
+    local -A __kk_iml_cand=() __kk_iml_eg=() __kk_iml_reg=() __kk_iml_nv=() __kk_iml_vc=() __kk_iml_fc=() __kk_iml_ss=() \
+          __kk_iml_mine=() __kk_iml_pre=() __kk_iml_ic=() __kk_iml_tx=()
+    set +u
+    # the verdict on the function texts first (the lazy texts need it)
+    if [[ -z $__kk_imk_rw ]]; then kk._img__fnchk || return 1; fi
+    # no kklass, or one without the L0 loader: every class eager
+    [[ ${__KKLASS_TABLES[@]@a} == A ]] && declare -F kk._lazy_regtext >/dev/null || return 0
+    printf -v __kk_iml_cr '\r'
+    eval "__kk_iml_p='$__kk_iml_cr'"
+    [[ -n $__kk_iml_p ]] || __kk_iml_dr=1
+    for __kk_iml_x in "${!_KKLASS_CLASS_SOURCE[@]}" "${!_KKLASS_LAZY[@]}" "${!_KKLASS_LAZY_DONE[@]}"; do
+        __kk_iml_reg[$__kk_iml_x]=1
+    done
+    for __kk_iml_x in "${__kk_imk_nv[@]}"; do __kk_iml_nv[$__kk_iml_x]=1; done
+    for __kk_iml_c in "${__kk_imk_cls[@]}"; do
+        __kk_iml_mine[$__kk_iml_c]=1
+        if [[ -n ${_KKLASS_CLASS_SOURCE[$__kk_iml_c]+x} && -n ${__kk_iml_nv[${__kk_iml_c}_class_methods]-} ]]; then
+            __kk_iml_cand[$__kk_iml_c]=1
+        fi
+    done
+    # the variables: by owner (the longest registered class prefix)
+    for __kk_iml_x in "${__kk_imk_nv[@]}"; do
+        case $__kk_iml_x in _KKLASS_*|__KKLASS_*|__kk*|__KK*) continue ;; esac
+        # an instance's X_class / X_data: its class stays eager
+        case $__kk_iml_x in
+            *_class|*_data)
+                __kk_iml_y=${__kk_iml_x%_class}
+                __kk_iml_y=${__kk_iml_y%_data}
+                if kk._live_instance "$__kk_iml_y" && [[ -n $__kk_inst_cls ]]; then
+                    if [[ -n ${__kk_iml_mine[$__kk_inst_cls]-} ]]; then
+                        [[ -z ${__kk_iml_cand[$__kk_inst_cls]-} ]] || __kk_iml_eg[$__kk_inst_cls]=1
+                    else
+                        __kk_iml_ic[$__kk_inst_cls]=1
+                    fi
+                    continue
+                fi ;;
+        esac
+        __kk_iml_y=$__kk_iml_x __kk_iml_c=""
+        while [[ $__kk_iml_y == *_* ]]; do
+            __kk_iml_y=${__kk_iml_y%_*}
+            if [[ -n $__kk_iml_y && -n ${__kk_iml_reg[$__kk_iml_y]-} ]]; then __kk_iml_c=$__kk_iml_y; break; fi
+        done
+        [[ -n $__kk_iml_c && -n ${__kk_iml_cand[$__kk_iml_c]-} ]] || continue
+        # (only kklass's own tables of the class: any other CLASS_* variable
+        # of a unit stays eager — a settings hook or a unit function may read
+        # it before any call of the class; critic I2)
+        __kk_iml_s=${__kk_iml_x#"${__kk_iml_c}"_}
+        [[ $__kk_iml_s == parent_class ]] || kk._lazy_classvar "$__kk_iml_s" || continue
+        __kk_iml_at=${!__kk_iml_x@a}
+        if [[ -n ${__kk_imk_inv[$__kk_iml_x]-} ]]; then __kk_iml_at=${__kk_imk_invf[$__kk_iml_x]-}; fi
+        if [[ -R $__kk_iml_x || $__kk_iml_at == *[nrx]* ]]; then
+            __kk_iml_eg[$__kk_iml_c]=1
+        elif [[ $__kk_iml_at == *A* && -z ${__kk_imk_inv[$__kk_iml_x]-} ]]; then
+            # (printf of no key prints '' once: an empty table has none)
+            eval '__kk_iml_q=${#'"$__kk_iml_x"'[@]}'
+            if (( __kk_iml_q )); then
+                eval 'printf -v __kk_iml_q "%q\n" "${!'"$__kk_iml_x"'[@]}"'
+                if [[ ${__kk_iml_q//$'\n'/} == *[!$__KK_IMG_PLAIN]* ]]; then __kk_iml_eg[$__kk_iml_c]=1; fi
+            fi
+        fi
+        __kk_iml_vc[$__kk_iml_c]+=$__kk_iml_x$'\n'
+    done
+    # the functions: by class; the stubs (CLASS.* but CLASS.__static_*)
+    for __kk_iml_x in "${__kk_imk_nf[@]}" "${__kk_imk_rf[@]}"; do
+        case $__kk_iml_x in
+            __kkc.*) __kk_iml_c=${__kk_iml_x#__kkc.} ;;
+            __kkm.*) __kk_iml_c=${__kk_iml_x#__kkm.}; __kk_iml_c=${__kk_iml_c%%.*} ;;
+            *.*)     __kk_iml_c=${__kk_iml_x%%.*} ;;
+            *)       continue ;;
+        esac
+        [[ -n $__kk_iml_c && $__kk_iml_c != *.* && -n ${__kk_iml_cand[$__kk_iml_c]-} ]] || continue
+        __kk_iml_fc[$__kk_iml_c]+=$__kk_iml_x$'\n'
+        if [[ $__kk_iml_x == "$__kk_iml_c".* && ${__kk_iml_x#"$__kk_iml_c".} != __static_* ]]; then
+            __kk_iml_ss[$__kk_iml_c]+=" ${__kk_iml_x#"$__kk_iml_c".}"
+        fi
+    done
+    for __kk_iml_x in "${__kk_imk_rf[@]}"; do
+        __kk_iml_c=${__kk_iml_x#__kkm.}; __kk_iml_c=${__kk_iml_c#__kkc.}; __kk_iml_c=${__kk_iml_c%%.*}
+        [[ -z $__kk_iml_c || -z ${__kk_iml_cand[$__kk_iml_c]-} ]] || __kk_iml_eg[$__kk_iml_c]=1
+    done
+    # the eager directives (kuse.sh kk.lazy --eager: every unit's)
+    for __kk_iml_x in "${__KK_UNIT_EAGER[@]}"; do
+        __kk_iml_x=${__kk_iml_x// /$'\n'}
+        for __kk_iml_c in $__kk_iml_x; do
+            [[ -z ${__kk_iml_cand[$__kk_iml_c]-} ]] || __kk_iml_eg[$__kk_iml_c]=1
+        done
+    done
+    for __kk_iml_c in "${!__kk_iml_cand[@]}"; do
+        [[ -n ${__kk_iml_ss[$__kk_iml_c]-} ]] || __kk_iml_eg[$__kk_iml_c]=1
+    done
+    kk._img__lzanc
+    # the texts (load order) of the classes not eager yet: one that breaks a
+    # rule of the text (Q1; L0's M4) or that kklass will not register stays
+    # eager (__kk_imk_lzdb: the debug lines), its ancestors with it below
+    for __kk_iml_c in "${__kk_imk_cls[@]}"; do
+        [[ -n ${__kk_iml_cand[$__kk_iml_c]-} && -z ${__kk_iml_eg[$__kk_iml_c]-} ]] || continue
+        __kk_iml_t=""
+        __kk_iml_vs=(${__kk_iml_vc[$__kk_iml_c]-})
+        for __kk_iml_x in "${__kk_iml_vs[@]}"; do
+            [[ $__kk_iml_x != "${__kk_iml_c}_parent_class" ]] || continue     # (the registration's)
+            __kk_iml_at=${!__kk_iml_x@a}
+            if [[ -n ${__kk_imk_inv[$__kk_iml_x]-} ]]; then
+                # declared, never assigned (kk._img__inv)
+                __kk_iml_t+="declare -g${__kk_imk_invf[$__kk_iml_x]-} $__kk_iml_x"$'\n'
+            elif [[ $__kk_iml_at == *[aA]* ]]; then
+                eval '__kk_iml_q=${#'"$__kk_iml_x"'[@]}'
+                if (( ! __kk_iml_q )); then
+                    __kk_iml_t+="declare -g$__kk_iml_at $__kk_iml_x=()"$'\n'
+                    continue
+                fi
+                eval 'printf -v __kk_iml_k "%q\n" "${!'"$__kk_iml_x"'[@]}"; printf -v __kk_iml_s "%q\n" "${'"$__kk_iml_x"'[@]}"'
+                __kk_iml_a=($__kk_iml_k)
+                __kk_iml_b=($__kk_iml_s)
+                __kk_iml_st=()
+                for (( __kk_iml_n = 0; __kk_iml_n < ${#__kk_iml_a[@]}; __kk_iml_n++ )); do
+                    __kk_iml_st+=("${__kk_iml_a[__kk_iml_n]}" "${__kk_iml_b[__kk_iml_n]}")
+                done
+                eval '__kk_iml_q="${!'"$__kk_iml_x"'[*]}${'"$__kk_iml_x"'[*]}"'
+                if [[ $__kk_iml_q == *"$__kk_iml_cr"* ]]; then
+                    # (a CR: Git-bash's 5.3 drops it from a compound assignment)
+                    printf -v __kk_iml_q "$__kk_iml_x[%s]=%s\n" "${__kk_iml_st[@]}"
+                    __kk_iml_t+="declare -g$__kk_iml_at $__kk_iml_x=()"$'\n'$__kk_iml_q
+                else
+                    printf -v __kk_iml_q ' [%s]=%s' "${__kk_iml_st[@]}"
+                    __kk_iml_t+="declare -g$__kk_iml_at $__kk_iml_x=(${__kk_iml_q# })"$'\n'
+                fi
+            elif [[ -z ${!__kk_iml_x+x} ]]; then
+                eval '__kk_iml_q=${'"$__kk_iml_x"'[@]@a}'
+                __kk_iml_t+="declare -g$__kk_iml_q $__kk_iml_x"$'\n'
+            else
+                printf -v __kk_iml_q 'declare -g%s %s=%q\n' "$__kk_iml_at" "$__kk_iml_x" "${!__kk_iml_x}"
+                __kk_iml_t+=$__kk_iml_q
+            fi
+        done
+        __kk_iml_a=(${__kk_iml_fc[$__kk_iml_c]-})
+        __kk_imj_fn=""
+        kk._img__fnt __kk_iml_a || return 1
+        if (( __kk_imk_rw )); then __kk_imj_fn=${__kk_imj_fn//' <> '/' 1<> '}; fi
+        __kk_iml_t+=$__kk_imj_fn
+        __kk_iml_y=""
+        if [[ $__kk_iml_t == *kk._lazy_load* ]]; then
+            __kk_iml_y="its text holds kk._lazy_load (a stub inside it would outlive its load)"
+        elif (( __kk_iml_dr )) && [[ $__kk_iml_t == *"$__kk_iml_cr"* ]]; then
+            __kk_iml_y="its text holds a CR byte this parser drops"
+        fi
+        __kk_iml_s=${__kk_iml_ss[$__kk_iml_c]# }
+        __kk_iml_st=(${__kk_iml_s// /$'\n'})
+        if [[ -z $__kk_iml_y ]]; then
+            for __kk_iml_x in "${__kk_iml_st[@]}"; do
+                if [[ $'\n'$__kk_iml_t != *$'\n'"$__kk_iml_c.$__kk_iml_x () "$'\n'* ]]; then
+                    __kk_iml_y="its text does not define its stub $__kk_iml_c.$__kk_iml_x"; break
+                fi
+            done
+        fi
+        __kk_iml_q=""
+        if [[ -z $__kk_iml_y ]]; then
+            __kk_iml_k=${__kk_iml_c}_parent_class
+            kk._lazy_regtext __kk_iml_q "$__kk_iml_c" "${!__kk_iml_k-}" "__kk_lz_$__kk_iml_c" "${__kk_iml_st[@]}" \
+                || __kk_iml_y="kk._lazy_regtext refused it"
+        fi
+        if [[ -n $__kk_iml_y ]]; then
+            __kk_iml_eg[$__kk_iml_c]=1
+            __kk_imk_lzdb+=("the class $__kk_iml_c stays eager: $__kk_iml_y")
+            continue
+        fi
+        __kk_iml_t+="__kk_lz_end=$__kk_iml_c"$'\n'
+        __kk_iml_t=${__kk_iml_t//"'"/"'\\''"}
+        __kk_iml_tx[$__kk_iml_c]="declare -g __kk_lz_$__kk_iml_c='$__kk_iml_t'"$'\n'$__kk_iml_q
+    done
+    kk._img__lzanc
+    # chained: the classes of the units loaded before to load at the start
+    # (if lazy): those an eager class of this image derives from, those of
+    # this load's live instances (instance methods go through kk._exec, no
+    # stub — critic I1), each with its ancestors, and those whose variables
+    # or functions the base list names
+    if (( __kk_imk_ch )); then
+        for __kk_iml_c in "${!__kk_iml_ic[@]}" "${__kk_imk_cls[@]}"; do
+            if [[ -n ${__kk_iml_mine[$__kk_iml_c]-} ]]; then
+                [[ -z ${__kk_iml_cand[$__kk_iml_c]-} || -n ${__kk_iml_eg[$__kk_iml_c]-} ]] || continue
+            else
+                __kk_iml_pre[$__kk_iml_c]=1
+            fi
+            __kk_iml_n=0
+            while (( __kk_iml_n++ < 256 )); do
+                __kk_iml_y=${__kk_iml_c}_parent_class
+                __kk_iml_c=${!__kk_iml_y-}
+                kk._is_ident "$__kk_iml_c" || break
+                [[ -n ${__kk_iml_mine[$__kk_iml_c]-} ]] || __kk_iml_pre[$__kk_iml_c]=1
+            done
+        done
+        for __kk_iml_x in "${__kk_imk_base[@]}"; do
+            __kk_iml_y=${__kk_iml_x:2}
+            __kk_iml_y=${__kk_iml_y%%"$__KK_SEP"*}
+            __kk_iml_c=""
+            case ${__kk_iml_x:0:1} in
+                f)  case $__kk_iml_y in
+                        __kkc.*) __kk_iml_c=${__kk_iml_y#__kkc.} ;;
+                        __kkm.*) __kk_iml_c=${__kk_iml_y#__kkm.}; __kk_iml_c=${__kk_iml_c%%.*} ;;
+                        *.*)     __kk_iml_c=${__kk_iml_y%%.*} ;;
+                    esac ;;
+                *)  while [[ $__kk_iml_y == *_* ]]; do
+                        __kk_iml_y=${__kk_iml_y%_*}
+                        if [[ -n $__kk_iml_y && -n ${__kk_iml_reg[$__kk_iml_y]-} ]]; then __kk_iml_c=$__kk_iml_y; break; fi
+                    done ;;
+            esac
+            if [[ -n $__kk_iml_c ]] && kk._is_ident "$__kk_iml_c" && [[ -n ${__kk_iml_reg[$__kk_iml_c]-} && -z ${__kk_iml_mine[$__kk_iml_c]-} ]]; then
+                __kk_iml_pre[$__kk_iml_c]=1
+            fi
+        done
+        for __kk_iml_c in "${!__kk_iml_pre[@]}"; do
+            __kk_iml_l+=("l$__KK_SEP$__kk_iml_c$__KK_SEP$__KK_SEP=$__KK_SEP")
+        done
+        if (( ${#__kk_iml_l[@]} )); then __kk_imk_base=("${__kk_iml_l[@]}" "${__kk_imk_base[@]}"); fi
+    fi
+    # the lazy classes (load order): their parts, their sets
+    for __kk_iml_c in "${__kk_imk_cls[@]}"; do
+        [[ -n ${__kk_iml_cand[$__kk_iml_c]-} && -z ${__kk_iml_eg[$__kk_iml_c]-} && -n ${__kk_iml_tx[$__kk_iml_c]+x} ]] || continue
+        __kk_iml_vs=(${__kk_iml_vc[$__kk_iml_c]-})
+        for __kk_iml_x in "${__kk_iml_vs[@]}"; do __kk_imk_lzv[$__kk_iml_x]=1; done
+        __kk_iml_a=(${__kk_iml_fc[$__kk_iml_c]-})
+        for __kk_iml_x in "${__kk_iml_a[@]}"; do __kk_imk_lzfa[$__kk_iml_x]=1; done
+        __kk_iml_s=${__kk_iml_ss[$__kk_iml_c]# }
+        __kk_iml_st=(${__kk_iml_s// /$'\n'})
+        for __kk_iml_x in "${__kk_iml_st[@]}"; do __kk_imk_lzf+=("$__kk_iml_c.$__kk_iml_x"); done
+        __kk_iml_part+=${__kk_iml_tx[$__kk_iml_c]}
+        __kk_imk_lz+=("$__kk_iml_c")
+        __kk_imk_lzn+=("__kk_lz_$__kk_iml_c")
+    done
+    __kk_imk_lzp=$__kk_iml_part
+    return 0
+}
+# kk._img__lzanc — kk._img__lazy's rule of decision 2c: an eager class has
+# eager ancestors (its __kk_iml_eg grows; its caller's locals)
+kk._img__lzanc() {
+    local __kk_ila_c __kk_ila_y __kk_ila_n
+    for __kk_ila_c in "${!__kk_iml_eg[@]}"; do
+        __kk_ila_n=0
+        while [[ -n $__kk_ila_c ]] && (( __kk_ila_n++ < 256 )); do
+            __kk_ila_y=${__kk_ila_c}_parent_class
+            __kk_ila_c=${!__kk_ila_y-}
+            kk._is_ident "$__kk_ila_c" || break
+            if [[ -n ${__kk_iml_cand[$__kk_ila_c]-} ]]; then __kk_iml_eg[$__kk_ila_c]=1; fi
+        done
+    done
+}
+
+# kk._img__text — the image text into __kk_imw_P (kk._img__build's lists).
+kk._img__text() {
+    [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
+    local IFS=$'\n' __kk_imj_s __kk_imj_x __kk_imj_v __kk_imj_rw=0 __kk_imj_at __kk_imj_fl __kk_imj_l0 __kk_imj_l1 __kk_imj_l2 \
+          __kk_imj_l3 __kk_imj_l4 __kk_imj_fn="" __kk_imj_c __kk_imj_p __kk_imj_w=$EPOCHSECONDS __kk_imj_n=0
+    local -a __kk_imj_kv=() __kk_imj_ch=() __kk_imj_ps=() __kk_imj_af=()
+    local -A __kk_imj_isro=()
+    # the functions (new ones, and — chained — the earlier ones this call
+    # redefined: their earlier text is in the base list), checked as a whole
+    # (kk._img__fnchk: IMG-D9, bash 5.2's ` <> `; format v2 checked them
+    # already), CR-rewritten where this parser drops CR (IMG-D7,
+    # kk._img__fnt); format v2: not those of the lazy classes (their texts,
+    # kk._img__lazy)
+    if [[ -z $__kk_imk_rw ]]; then kk._img__fnchk || return 1; fi
+    __kk_imj_rw=$__kk_imk_rw
+    if (( ${#__kk_imk_lzfa[@]} )); then
+        for __kk_imj_x in "${__kk_imk_nf[@]}" "${__kk_imk_rf[@]}"; do
+            [[ -n ${__kk_imk_lzfa[$__kk_imj_x]-} ]] || __kk_imj_af+=("$__kk_imj_x")
+        done
+    else
+        __kk_imj_af=("${__kk_imk_nf[@]}" "${__kk_imk_rf[@]}")
+        __kk_imj_fn=$__kk_imk_fnt
+    fi
+    kk._img__fnt __kk_imj_af || return 1
     # (bash 5.2's bare ` <> `, checked above: every one becomes ` 1<> ` — the
     # CR rewrite keeps those tokens, and makes no new one)
     if (( __kk_imj_rw )); then __kk_imj_fn=${__kk_imj_fn//' <> '/' 1<> '}; fi
@@ -2734,6 +3186,11 @@ kk._img__text() {
     printf -v __kk_imj_s '__kk_img_stamp=%q __kk_img_stime=%s' "$__kk_imk_stamp" "$__kk_imk_stime"; __kk_imj_l2+=" $__kk_imj_s"
     kk._img__arr __kk_img_units __kk_imk_units;   __kk_imj_l3=$__kk_imj_s
     kk._img__arr __kk_img_classes __kk_imk_cls;   __kk_imj_l3+=" $__kk_imj_s __kk_img_wtime=$__kk_imj_w"
+    # (format v2: the stub names, <US>-joined — the clash check's)
+    if [[ ${__kk_im_fv-} == v2 ]]; then
+        printf -v __kk_imj_x "$__KK_SEP%s" "${__kk_imk_lzf[@]}"
+        printf -v __kk_imj_s '__kk_img_lzf=%q' "${__kk_imj_x#"$__KK_SEP"}"; __kk_imj_l3+=" $__kk_imj_s"
+    fi
     kk._img__arr __kk_img_base __kk_imk_base;     __kk_imj_l4=$__kk_imj_s
     # after the header: the variables' line `#V<US>NAME<US>…` (a comment for
     # `source`: the start reads it, kimghit.sh kk._image__hdr, for the clash
@@ -2741,8 +3198,8 @@ kk._img__text() {
     # then the first line of the body: the functions and the readonly
     # variables (the undo's lists, set by the source itself before any
     # function is defined)
-    printf -v __kk_imj_x "$__KK_SEP%s" "${__kk_imk_nv[@]}"
-    (( ${#__kk_imk_nv[@]} )) || __kk_imj_x=""
+    printf -v __kk_imj_x "$__KK_SEP%s" "${__kk_imk_nv[@]}" "${__kk_imk_lzn[@]}"
+    (( ${#__kk_imk_nv[@]} + ${#__kk_imk_lzn[@]} )) || __kk_imj_x=""
     __kk_imj_v="#V$__kk_imj_x"$'\n'
     kk._img__arr __kk_img_fns __kk_imk_nf;        __kk_imj_x=$__kk_imj_s
     kk._img__arr __kk_img_ro __kk_imk_ro;         __kk_imj_x+=" $__kk_imj_s"$'\n'
@@ -2752,7 +3209,7 @@ kk._img__text() {
     # TWO read -N and cuts the plain line by its length (a line-by-line read
     # of ~150 KB costs ~0.4 s on the MSYS-family runtimes)
     __kk_imj_s=$__kk_imj_l0$'\n'$__kk_imj_l1$'\n'$__kk_imj_l2$'\n'$__kk_imj_l3$'\n'$__kk_imj_l4$'\n'
-    __kk_imw_P=("# kbool image v1 ${#__kk_imj_s} $(( ${#__kk_imj_l0} + 1 )) ${#__kk_imj_v}"$'\n'"$__kk_imj_s" "$__kk_imj_v" "$__kk_imj_x$__kk_imj_fn")
+    __kk_imw_P=("# kbool image ${__kk_im_fv:-v1} ${#__kk_imj_s} $(( ${#__kk_imj_l0} + 1 )) ${#__kk_imj_v}"$'\n'"$__kk_imj_s" "$__kk_imj_v" "$__kk_imj_x$__kk_imj_fn")
     # the variables (declare -g, never -r / -x; arrays element by element);
     # kklass's tables in the final block, then the readonly flags
     for __kk_imj_x in "${__kk_imk_ro[@]}"; do __kk_imj_isro[$__kk_imj_x]=1; done
@@ -2763,6 +3220,7 @@ kk._img__text() {
             else
                 (( __kk_imj_p == 0 )) || continue
             fi
+            [[ -z ${__kk_imk_lzv[$__kk_imj_x]-} ]] || continue      # (a lazy class's: in its text)
             __kk_imj_at=${!__kk_imj_x@a}
             if [[ -n ${__kk_imk_inv[$__kk_imj_x]-} ]]; then __kk_imj_at=${__kk_imk_invf[$__kk_imj_x]-}; fi
             __kk_imj_fl=${__kk_imj_at//[aAnrx]/}
@@ -2805,6 +3263,9 @@ kk._img__text() {
         printf -v __kk_imj_s 'readonly %s\n' "${__kk_imk_ro[@]}"
         __kk_imw_P+=("$__kk_imj_s")
     fi
+    # (format v2) the lazy classes: per class its text variable and its
+    # registration (kk._img__lazy), after kklass's tables
+    if [[ -n $__kk_imk_lzp ]]; then __kk_imw_P+=("$__kk_imk_lzp"); fi
     # kkore's registration, last
     # (a key that is not plain: kk._img__vals' loop form)
     __kk_imj_ch=()
@@ -2872,7 +3333,7 @@ kk._img_prune() {
             *.img)
                 __kk_imp_l1="" __kk_imp_l2=""
                 { IFS= read -r __kk_imp_l1 && IFS= read -r __kk_imp_l2; } < "$__kk_imp_x" 2>/dev/null
-                if [[ $__kk_imp_l1 != "# kbool image v1 "* ]] || ! kk._image_pline "$__kk_imp_l2" \
+                if [[ $__kk_imp_l1 != "# kbool image v"[12]" "* ]] || ! kk._image_pline "$__kk_imp_l2" \
                    || [[ ${__kk_im_pl[1]} == *[!0-9]* || -z ${__kk_im_pl[1]} ]]; then
                     if [[ $__kk_imp_x != "$__kk_im_img" ]]; then __kk_ima_f+=("$__kk_imp_x"); __kk_imp_gone[$__kk_imp_x]=1; fi
                     continue

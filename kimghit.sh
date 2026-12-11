@@ -210,9 +210,28 @@ kk._image_prep() {
         off) __kk_ip_v=off ;;
         *) kk._image_dbg "KBOOL_IMAGE_CHAIN=$KBOOL_IMAGE_CHAIN is not on|off; using on" ;;
     esac
+    # KBOOL_IMAGE_LAZY (LAZY_PLAN decision 4, stage L1): on — the image
+    # format v2 (lazy classes, kimage.sh "Lazy classes"; keyed: another file);
+    # off (the default until L2 and the CI bench) — v1, as before. Another
+    # value: the default, and a debug line
+    case ${KBOOL_IMAGE_LAZY-} in
+        ''|off) ;;
+        on) __kk_im_fv=v2 ;;
+        *) kk._image_dbg "KBOOL_IMAGE_LAZY=$KBOOL_IMAGE_LAZY is not on|off; using off" ;;
+    esac
     kk._image_prior || return 1
-    if [[ $__kk_ip_v == off && -n $__kk_im_pn ]]; then
-        __kk_im_why="KBOOL_IMAGE_CHAIN=off and unit '${__kk_im_pn%%+*}' is loaded already"; return 1
+    if [[ -n $__kk_im_pn ]]; then
+        if [[ $__kk_ip_v == off ]]; then
+            __kk_im_why="KBOOL_IMAGE_CHAIN=off and unit '${__kk_im_pn%%+*}' is loaded already"; return 1
+        fi
+        # format v1 on top of units whose lazy classes (an image of format v2
+        # loaded them, KBOOL_IMAGE_LAZY=on then) are not all loaded: a plain
+        # kk.uses — a v1 image's eager subclass of one of them would meet a
+        # parent without its tables (LAZY_PLAN H13), and a v1 writer would
+        # take a class this load loads into its delta
+        if [[ $__kk_im_fv == v1 && -n ${_KKLASS_LAZY[*]+x} ]]; then
+            __kk_im_why="lazy classes of the units loaded before are not loaded (an image of format v2 loaded them; KBOOL_IMAGE_LAZY is off now)"; return 1
+        fi
     fi
     kk._image_dir || return 1
     # an image folder that cannot be made (its deepest existing level is not
@@ -373,7 +392,7 @@ kk._image_key() {
     if [[ :$BASHOPTS: == *:extglob:* ]]; then __kk_ik_po=${__kk_ik_po/extglob:0/extglob:1}; fi
     if [[ :$BASHOPTS: == *:expand_aliases:* ]]; then __kk_ik_po=${__kk_ik_po/aliases:0/aliases:1}; fi
     kk._unit_lexnorm "$KBOOL_HOME"
-    printf -v __kk_ik_a '%s\n' "kbool image v1" "home=$__kk_n" "bash=$BASH" "version=$BASH_VERSION" \
+    printf -v __kk_ik_a '%s\n' "kbool image ${__kk_im_fv:-v1}" "home=$__kk_n" "bash=$BASH" "version=$BASH_VERSION" \
         "ostype=$OSTYPE" "machtype=$MACHTYPE" "euid=$__kk_im_euid" "family=$__kk_im_fam" \
         "parse=$__kk_ik_po compat:${BASH_COMPAT-}" "check=$__kk_im_mode" "tool=$__kk_im_tool" "kbool=${KBOOL_VERSION-}" \
         "request=$__kk_im_req" "files=$__kk_im_files"
@@ -693,7 +712,7 @@ kk._image_wbits() {
 # one fork (stat / cksum) in the others.
 kk._image_hit() {
     local __kk_img_key="" __kk_img_vs="" __kk_img_nonce="" __kk_img_wtime="" __kk_img_end="" __kk_img_stamp="" __kk_img_stime="" __kk_img_i="" __kk_hi_e \
-          __kk_hi_rc=0
+          __kk_hi_rc=0 __kk_img_lzf=""
     local -a __kk_img_files=() __kk_img_edges=() __kk_img_reqf=() __kk_img_units=() __kk_img_classes=() \
           __kk_img_fns=() __kk_img_ro=() __kk_img_base=() __kk_img_hooks=() __kk_im_pl=() __kk_img_k=() __kk_img_v=()
     kk._image_check || return
@@ -757,7 +776,8 @@ kk._image__apply() {
 # folder: usable); 1 none, stale, not applicable, refused or held (nothing
 # printed when there is no path); fork-free in `dates` mode.
 kk._image_path() {
-    local __kk_img_key="" __kk_img_vs="" __kk_img_nonce="" __kk_img_wtime="" __kk_img_end="" __kk_img_stamp="" __kk_img_stime="" __kk_hi_rc=0
+    local __kk_img_key="" __kk_img_vs="" __kk_img_nonce="" __kk_img_wtime="" __kk_img_end="" __kk_img_stamp="" __kk_img_stime="" __kk_hi_rc=0 \
+          __kk_img_lzf=""
     local -a __kk_img_files=() __kk_img_edges=() __kk_img_reqf=() __kk_img_units=() __kk_img_classes=() \
           __kk_img_fns=() __kk_img_ro=() __kk_img_base=() __kk_img_hooks=() __kk_im_pl=()
     if (( __kk_im_rc != 0 )); then
@@ -826,7 +846,7 @@ kk._image__check() {
         # format would otherwise cost a full write on every start; I4 fix 1, L5)
         local __kk_hc_l1="" __kk_hc_l2=""
         { IFS= read -r __kk_hc_l1 && IFS= read -r __kk_hc_l2; } < "$__kk_im_img" 2>/dev/null
-        if [[ $__kk_hc_l1 == "# kbool image v1 "* ]] && kk._image_pline "$__kk_hc_l2"; then
+        if [[ $__kk_hc_l1 == "# kbool image v"[12]" "* ]] && kk._image_pline "$__kk_hc_l2"; then
             __kk_im_wt=${__kk_im_pl[0]} __kk_im_stale=2
         fi
         return 1
@@ -977,7 +997,9 @@ kk._image__check() {
 }
 
 # kk._image__hdr — read the header of __kk_im_img (no eval): line 1 is
-# `# kbool image v1 N P V` — N the byte length of the header lines after it
+# `# kbool image v1 N P V` (`v2` under KBOOL_IMAGE_LAZY=on: __kk_im_fv, the
+# format this start reads; the key tells the two apart as well, so a file of
+# the other format is never this start's) — N the byte length of the header lines after it
 # (the plain line first, then the lines that run), P the plain line's (its
 # newline included), V the byte length of the variables' line that follows
 # the header; all read at once as bytes (LC_ALL=C in here: the plain line's
@@ -999,17 +1021,17 @@ kk._image__check() {
 # plain load, no writer) — the hit path pays the one [[ ]] test.
 # The caller's locals __kk_hc_1 / __kk_hc_2 / __kk_img_vs.
 kk._image__hdr() {
-    if [[ ${LC_ALL[@]@a} != *r* ]]; then local LC_ALL=C __kk_hd_n="" __kk_hd_p="" __kk_hd_v=""
-    elif [[ ${LC_ALL-} == C || ${LC_ALL-} == POSIX ]]; then local __kk_hd_n="" __kk_hd_p="" __kk_hd_v=""
+    if [[ ${LC_ALL[@]@a} != *r* ]]; then local LC_ALL=C __kk_hd_n="" __kk_hd_p="" __kk_hd_v="" __kk_hd_m="# kbool image ${__kk_im_fv:-v1} "
+    elif [[ ${LC_ALL-} == C || ${LC_ALL-} == POSIX ]]; then local __kk_hd_n="" __kk_hd_p="" __kk_hd_v="" __kk_hd_m="# kbool image ${__kk_im_fv:-v1} "
     else __kk_im_why="LC_ALL is readonly: the header is byte-counted"; return 2; fi
-    { IFS= read -r __kk_hc_1 && [[ $__kk_hc_1 == "# kbool image v1 "[1-9]*" "[1-9]*" "[1-9]* && ${#__kk_hc_1} -le 50 ]] \
-      && __kk_hd_n=${__kk_hc_1#"# kbool image v1 "} && __kk_hd_v=${__kk_hd_n##* } && __kk_hd_p=${__kk_hd_n#* } \
+    { IFS= read -r __kk_hc_1 && [[ $__kk_hc_1 == "$__kk_hd_m"[1-9]*" "[1-9]*" "[1-9]* && ${#__kk_hc_1} -le 50 ]] \
+      && __kk_hd_n=${__kk_hc_1#"$__kk_hd_m"} && __kk_hd_v=${__kk_hd_n##* } && __kk_hd_p=${__kk_hd_n#* } \
       && __kk_hd_p=${__kk_hd_p%% *} && __kk_hd_n=${__kk_hd_n%% *} \
-      && [[ $__kk_hc_1 == "# kbool image v1 $__kk_hd_n $__kk_hd_p $__kk_hd_v" && $__kk_hd_p == [1-9]* && $__kk_hd_v == [1-9]* ]] \
+      && [[ $__kk_hc_1 == "$__kk_hd_m$__kk_hd_n $__kk_hd_p $__kk_hd_v" && $__kk_hd_p == [1-9]* && $__kk_hd_v == [1-9]* ]] \
       && [[ $__kk_hd_n$__kk_hd_p$__kk_hd_v != *[!0-9]* && ${#__kk_hd_n} -le 12 && ${#__kk_hd_p} -le 12 && ${#__kk_hd_v} -le 12 ]] \
       && (( 10#$__kk_hd_p < 10#$__kk_hd_n )) \
       && IFS= read -r -N "$__kk_hd_n" __kk_hc_2 && IFS= read -r -N "$__kk_hd_v" __kk_img_vs; } < "$__kk_im_img" 2>/dev/null \
-      || { __kk_im_why="not an image of format v1, or its header is incomplete"; return 1; }
+      || { __kk_im_why="not an image of format ${__kk_im_fv:-v1}, or its header is incomplete"; return 1; }
     if [[ ${__kk_hc_2:__kk_hd_n-1} != $'\n' || ${__kk_hc_2:__kk_hd_p-1:1} != $'\n' ]]; then
         __kk_im_why="the image header is incomplete"; return 1
     fi
@@ -1053,6 +1075,16 @@ kk._image__fits() {
     #   s  the scalar NAME;
     #   f  the function NAME, VALUE its earlier `declare -f` text
     #      (kk._image__fntext);
+    #   l  (format v2, chained; first in the list) the class NAME of P's that
+    #      an eager class of the image derives from, that a live instance of
+    #      the image belongs to, or whose tables or functions the list
+    #      names: loaded now if it is lazy and not loaded (kklass
+    #      kk._lazy_need; rc 2 = not lazy: nothing to do); a load that fails
+    #      is a plain kk.uses. Loaded here, before the entries after it (they
+    #      may read its tables), so also under `kk.image --path` and when a
+    #      later entry fails (critic M2, accepted): the plain kk.uses of the
+    #      same units would load it too (their classes and instances need
+    #      it), and a lazy load changes nothing a script can see;
     #   r  a read of P's variable NAME (I2b fix round): KEY s = a scalar (`-`
     #      unset, `=` its value; FLAG `q` = VALUE is its value's %q form under
     #      LC_ALL=C — a value with a CR byte, I4), a = an indexed array (VALUE `COUNT:LAST`, the
@@ -1150,6 +1182,9 @@ kk._image__fits() {
                     esac
                 fi
                 __kk_hc_n+="()" ;;
+            l)  kk._lazy_need "$__kk_hc_n" 2>/dev/null
+                (( $? == 1 )) || continue
+                __kk_im_why="the lazy class $__kk_hc_n of the units loaded before cannot be loaded"; return 2 ;;
             *)  __kk_im_why="the image base list is damaged"; return 1 ;;
         esac
         __kk_im_why="$__kk_hc_n differs from the image's base"; return 2
@@ -1162,7 +1197,9 @@ kk._image__fits() {
 # view, or when the check cannot run. ONE `declare -p` over all the names
 # (the line split on <US> and newline: its first field `#V` names no
 # variable, so the call never runs without names — which would print every
-# variable). I4: a loop of four expansions per name cost ~25 ms per fv.dlg
+# variable; format v2 adds a `declare -F` of the stub names of its lazy
+# classes, __kk_img_lzf <US>-joined, whose field `#F` names no function —
+# LAZY_PLAN Q5: a stub would replace a function of that name). I4: a loop of four expansions per name cost ~25 ms per fv.dlg
 # start for its ~3000 names on the laptop; one declare -p 4-8 ms there (most
 # of it the "not found" messages it writes to /dev/null). It also sees a
 # bare `local NAME` (neither a value nor an attribute), which the loop's
@@ -1193,11 +1230,11 @@ kk._image__clash() {
           __kk_hc_ok=0 __kk_hc_x __kk_hc_n __kk_hc_g="" __kk_hc_v=0 __kk_hc_nul=${__KK_IMG_NULL:-/dev/null}
     set -f
     if (( BASH_VERSINFO[0] > 5 || ( BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 3 ) )) && [[ -z ${__KK_IMG_VCKFILE-} ]]; then
-        eval '__kk_hc_o=${ { declare -p -- $__kk_img_vs; printf "%s\n" "$__kk_hc_m"; } 2>"$__kk_hc_nul"; }'
+        eval '__kk_hc_o=${ { declare -p -- $__kk_img_vs; declare -F -- $__kk_img_lzf "#F"; printf "%s\n" "$__kk_hc_m"; } 2>"$__kk_hc_nul"; }'
         __kk_hc_o+=$'\n'                     # (the substitution drops the trailing newline)
     elif [[ -f $__kk_hc_f && ! -L $__kk_hc_f && -O $__kk_hc_f && -w $__kk_hc_f ]]; then
         __kk_hc_v=1
-        { { declare -p -- $__kk_img_vs; printf '%s\n' "$__kk_hc_m"; } 2>"$__kk_hc_nul" >| "$__kk_hc_f"; } 2>/dev/null
+        { { declare -p -- $__kk_img_vs; declare -F -- $__kk_img_lzf "#F"; printf '%s\n' "$__kk_hc_m"; } 2>"$__kk_hc_nul" >| "$__kk_hc_f"; } 2>/dev/null
         if [[ -n ${__KK_IMG_VCKHOOK-} ]]; then "$__KK_IMG_VCKHOOK" "$__kk_hc_f"; fi
         { IFS= read -r -d '' __kk_hc_o < "$__kk_hc_f"; } 2>/dev/null
     fi
@@ -1215,6 +1252,11 @@ kk._image__clash() {
                 [[ $__kk_hc_x != "#V" ]] || continue
                 if declare -p -- "$__kk_hc_x"; then __kk_hc_o="declare -- $__kk_hc_x"; break; fi
             done
+            if [[ -z $__kk_hc_o ]]; then
+                for __kk_hc_x in $__kk_img_lzf; do
+                    if declare -F -- "$__kk_hc_x"; then __kk_hc_o=$__kk_hc_x; break; fi
+                done
+            fi
             __kk_hc_g=1
         } >"$__kk_hc_nul" 2>&1
         if [[ -z $__kk_hc_g ]]; then
@@ -1222,7 +1264,11 @@ kk._image__clash() {
         fi
     fi
     [[ -n $__kk_hc_o ]] || return 0
-    # (the first record: `declare -FLAGS NAME[=…]`)
+    # (the first record: `declare -FLAGS NAME[=…]`, or a function's NAME)
+    if [[ $__kk_hc_o != "declare -"* ]]; then
+        __kk_im_why="the function '${__kk_hc_o%%$'\n'*}' exists in this shell already: a lazy class's stub would replace it"
+        return 2
+    fi
     __kk_hc_x=${__kk_hc_o#declare -* }
     __kk_hc_x=${__kk_hc_x%%[=$'\n']*}
     __kk_hc_n=""

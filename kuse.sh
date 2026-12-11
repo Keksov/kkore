@@ -69,6 +69,14 @@
 #                           name. `kk.unit --forget` (any
 #                           drop of the unit) removes its entries. The rules for a
 #                           hook function are in "Settings hooks" below.
+#   kk.lazy --eager CLASS...  keep CLASS eager in a lazy image (KBOOL_IMAGE_LAZY=on,
+#                           "Lazy classes in an image" below; its ancestors with it):
+#                           only inside a unit's load; recorded under that unit
+#                           (__KK_UNIT_EAGER), dropped with it. A CLASS of another
+#                           unit counts too; one that is no class of the image is
+#                           ignored. rc 0; rc 2, printed: outside a unit's load or in
+#                           a subshell of it; the unit tainted: no --eager, no CLASS,
+#                           a CLASS that is not a name.
 #   kk.localeDefault        export LC_CTYPE=C.UTF-8 when none of LC_ALL, LC_CTYPE,
 #                           LANG is set non-empty; else nothing. rc 0.
 #   kk.image [--optional] UNIT...  a load image (kklass/docs/dev/archive/IMAGE_PLAN.md):
@@ -187,6 +195,10 @@
 #                           P in another order: four images) and P's files are
 #                           stamped. off: any such unit makes kk.image a plain
 #                           kk.uses. Another value: on, and a debug line.
+#   KBOOL_IMAGE_LAZY=on|off  off (the default): format v1, as before. on:
+#                           format v2, lazy classes (below); keyed — another
+#                           file than off's, so both stay valid side by side.
+#                           Another value: off, and a debug line.
 # A chained image holds only this call's delta: its units, and its changes to
 # slots that existed before — kkore's tables, P's kklass tables and
 # registries, scalars (element by element, an element removed too), a
@@ -316,6 +328,35 @@
 # writer's pid is gone. A writer's own temps go on every exit path (an EXIT
 # trap covers a load that ends the script under `set -e`); all of them under
 # umask 077, the load itself under the caller's.
+# Lazy classes in an image (KBOOL_IMAGE_LAZY=on, format v2; LAZY_PLAN stage
+# L1): a class this call built is registered at the start — its parent
+# scalar, a stub for every CLASS.* function but the CLASS.__static_* bodies,
+# kklass's _KKLASS_LAZY entry — and its variables and functions are one text
+# (`__kk_lz_CLASS`) evaluated at its first use (a stub: `new`, a static
+# method, any CLASS.* call), its ancestors first (kklass kk._lazy_need). It
+# stays eager when a unit names it in `kk.lazy --eager CLASS...` (any unit:
+# a hint for a class whose tables something reads before any call), when it
+# has a live instance, a readonly / exported / nameref variable or an
+# associative key that is not plain, when the load redefined a function of
+# it (chained), when it has no CLASS.* function, and when it is an ancestor of
+# an eager class. The writer's simulated start loads every lazy class before
+# the compare (kklass's lazy registry and the texts are not compared); a
+# chained writer loads the lazy classes of P first, and an eager class over a
+# lazy class of P loads that class (and its ancestors) at the start, before
+# the base check. The clash check also covers the texts' names and the stub
+# names (a function of that name: a plain kk.uses). The undo drops the lazy
+# classes without loading them. A damaged text fails at the class's first
+# use (rc 1, one line on stderr), not at the start. Off on top of P whose
+# lazy classes are not all loaded (P from a v2 image) is a plain kk.uses.
+# Only kklass's own tables of a class (kklass kk._lazy_classvar) ride in its
+# text; any other CLASS_* variable of a unit stays eager. A live instance
+# the load made of a class of P loads that class at the start (an `l` base
+# entry). Limits: a read of a lazy class's table or static variable before
+# any call of it (`${TFoo_static_Count}`) finds nothing, and a settings hook
+# that reads one makes the writer refuse (its simulated start runs the
+# hooks before the loads) — name such a class in `kk.lazy --eager`, which
+# cannot make a class of P eager (P's image is written). The folder keeps
+# its name (…/image/v1) for both formats.
 # The config file format and the lookup chain (KBOOL_CONFIG -> project -> user ->
 # system -> built-in) are described at the "Configuration" section below.
 #
@@ -425,7 +466,7 @@ kk._unit_tables() {
     for __kk_t in __KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_FAIL \
                   __KK_UNIT_SYS __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_CAND __KK_UNIT_IDX \
                   __KK_UNIT_RES __KK_UNIT_HIT __KK_DEFINES __KK_CFG __KK_CFG_LV __KK_NAMESPACES __KK_FILE_PWD \
-                  __KK_SETTINGS_VARS __KK_UNIT_PID; do
+                  __KK_SETTINGS_VARS __KK_UNIT_PID __KK_UNIT_EAGER; do
         # keep an ASSIGNED assoc; replace anything else (unset, declared-but-
         # unassigned — whose `${R[@]@a}` reads "A" —, a scalar, an indexed array)
         if [[ ${!__kk_t@a} != *A* ]]; then
@@ -750,7 +791,7 @@ kk._unit_drop() {
         done
     fi
     unset '__KK_UNITS[$1]' '__KK_UNIT_SRC[$1]' '__KK_UNIT_BOT[$1]' '__KK_UNIT_DONE[$1]' \
-          '__KK_UNIT_FAIL[$1]' '__KK_UNIT_CLASSES[$1]' '__KK_UNIT_PID[$1]'
+          '__KK_UNIT_FAIL[$1]' '__KK_UNIT_CLASSES[$1]' '__KK_UNIT_PID[$1]' '__KK_UNIT_EAGER[$1]'
     kk._unit_order_del "$1"
     if (( ${#__KK_UNIT_SETTINGS[@]} )); then kk._settings_drop "$1"; fi
 }
@@ -764,7 +805,7 @@ kk._unit_reset() {
           __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_CAND __KK_UNIT_IDX __KK_UNIT_RES \
           __KK_UNIT_HIT __KK_DEFINES __KK_UNIT_PROJPATH __KK_UNIT_SYSPATH __KK_UNIT_IDX_OK \
           __KK_LOADED __KK_CFG __KK_CFG_LV __KK_NAMESPACES __KK_FILE_PWD __KK_PROJECT __KK_UNIT_USED __KK_CFG_VKW \
-          __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_UNIT_PID __KK_SETTINGS_RUN
+          __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_UNIT_PID __KK_SETTINGS_RUN __KK_UNIT_EAGER
     kk._unit_tables
 }
 
@@ -1056,6 +1097,48 @@ kk._settings_drop() {
             fi
         done
     fi
+    if (( __kk_nc )); then shopt -s nocasematch; fi
+    return 0
+}
+
+# kk.lazy --eager CLASS... — see the header ("Lazy classes in an image").
+# Records the classes under the unit being loaded (__KK_UNIT_EAGER[UNIT] =
+# the names, space-separated, no repeats). Fork-free; the caller's RESULT is
+# not touched. rc 0; rc 2 printed: kbool.sh not loaded, outside a unit's
+# load or in a subshell of it, a usage error (no --eager, no CLASS, a CLASS
+# that is not a name: the unit tainted, as kk.settings' usage errors).
+kk.lazy() {
+    if [[ ${__KK_LOADED[@]@a} != A ]]; then
+        printf 'kbool: error: kk.lazy %s: kbool.sh is not loaded\n' "$*" >&2
+        return 2
+    fi
+    local __kk_u="" __kk_c __kk_l __kk_nc=0
+    if ! kk._unit_loading __kk_u; then
+        kk._unit_err "kk.lazy $*: not inside a unit's load (call it in the unit file)"
+        return 2
+    fi
+    if [[ ${__KK_UNIT_PID[$__kk_u]-} != "$BASHPID" ]]; then
+        kk._unit_err "kk.lazy $*: called in a subshell of the load of unit '$__kk_u' (\$( ), a pipe, ( )): nothing would be recorded"
+        return 2
+    fi
+    if [[ ${1-} != --eager || $# -lt 2 ]]; then
+        kk._unit_err "kk.lazy: usage 'kk.lazy --eager CLASS...' (in unit '$__kk_u')"
+        kk._unit_taint 2
+        return 2
+    fi
+    for __kk_c in "${@:2}"; do
+        if ! kk._is_ident "$__kk_c"; then
+            kk._unit_err "kk.lazy --eager: '$__kk_c' is not a class name (letters, digits, _; in unit '$__kk_u')"
+            kk._unit_taint 2
+            return 2
+        fi
+    done
+    if [[ $BASHOPTS == *nocasematch* ]]; then __kk_nc=1; shopt -u nocasematch; fi
+    __kk_l=${__KK_UNIT_EAGER[$__kk_u]-}
+    for __kk_c in "${@:2}"; do
+        [[ " $__kk_l " == *" $__kk_c "* ]] || __kk_l+=${__kk_l:+ }$__kk_c
+    done
+    __KK_UNIT_EAGER[$__kk_u]=$__kk_l
     if (( __kk_nc )); then shopt -s nocasematch; fi
     return 0
 }
@@ -1579,7 +1662,7 @@ kk.image() {
           __kk_im_mk=0 __kk_im_bad="" __kk_im_lv="" __kk_im_ml="" __kk_im_img="" __kk_im_ref="" __kk_im_key="" \
           __kk_im_name="" __kk_im_h="" __kk_im_cdir="" __kk_im_req="" __kk_im_rn="" __kk_im_rh="" __kk_im_files="" \
           __kk_im_fam=- __kk_im_act="" __kk_im_from="" __kk_im_wt="" __kk_im_stale=0 __kk_im_modes=0 \
-          __kk_im_so="" __kk_im_hr="" __kk_im_rc=0 __kk_im_o=0 __kk_im_tool="" __kk_im_pn="" __kk_im_prior="" __kk_im_ph="" __kk_im_bg=""
+          __kk_im_so="" __kk_im_hr="" __kk_im_rc=0 __kk_im_o=0 __kk_im_tool="" __kk_im_pn="" __kk_im_prior="" __kk_im_ph="" __kk_im_bg="" __kk_im_fv=v1
     # (the background writer, kimgbg.sh kk._imgbg_run, calls kk.image as the
     # caller's file would: the caller from its dynamic local, and the writer's
     # path instead of a start; a kk.image nested in a unit's load sees its own)

@@ -9,6 +9,45 @@ Commit hashes in parentheses point at the change for readers who want the diff.
 
 ## Unreleased
 
+### Lazy classes in an image (2026-12-11, LAZY_PLAN option D, stage L1)
+
+`KBOOL_IMAGE_LAZY=on` makes `kk.image` write and start **format v2**: the
+classes the load built are not created at the start, only registered with
+kklass (L0): the parent scalar, a stub per `CLASS.*` function, the
+`_KKLASS_LAZY` entry; each class's variables and functions are one text
+(`__kk_lz_CLASS`) evaluated at its first use. Off (the default) writes and
+starts v1 byte for byte as before; v1 and v2 are keyed apart (`kbool image
+v2` in the key), so both images stay valid side by side.
+
+* **The writer** (`kimage.sh`, `kk._img__lazy`): a class is lazy unless it
+  has a live instance, a readonly / exported / nameref variable or an
+  associative key that is not plain, a redefined function (chained), no
+  `CLASS.*` function, an eager descendant, or a unit names it in the new
+  verb **`kk.lazy --eager CLASS...`** (`kuse.sh`, recorded in
+  `__KK_UNIT_EAGER`, dropped with the unit). Only kklass's own tables of a
+  class (kklass `kk._lazy_classvar`) ride in its text; a unit's other
+  `CLASS_*` variables stay eager. A class whose text breaks a rule (a
+  loader call inside, a stub not defined, a raw CR where the parser drops
+  CRs) or that kklass will not register stays eager, with a debug line. The
+  simulated starts run the settings hooks with the classes still lazy, check
+  that every live instance's class is built, then load every lazy class
+  before the compare (equality with a plain load, the registry and texts
+  aside). A chained writer loads P's lazy classes first.
+* **The start** (`kimghit.sh`): a new base entry kind `l` loads a lazy
+  class of P (and its ancestors) before the base check, when an eager class
+  of the image sits on it or a live instance the image holds belongs to it
+  (instance methods have no stub); the clash check also covers the stub names (one
+  more `declare -F` in the group); off over P with lazy classes not all
+  loaded is a plain `kk.uses` (inside the chained branch: no cost
+  unchained). The undo drops the lazy classes without loading them.
+* **Pruning** and the image path read both formats.
+* Tests 032 (lazy start equals a plain load: tables, first `new`, statics,
+  subshell, `set -eu`, a readonly `LC_ALL`, nocasematch, damaged texts, undo
+  without loads, the registration) and 033 (`kk.lazy --eager`, chains v2 over
+  v2, `l` entries, clashes, switching formats, a v1 file under the v2 path,
+  off over lazy P, pruning; an instance of P's lazy class, unit variables
+  named after a class, a hook reading a class table, the text rules).
+
 ### A class built after an image start keeps its file's site (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
 
 After an image start kklass's functions are defined by the image file, so
