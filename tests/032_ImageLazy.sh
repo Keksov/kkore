@@ -83,9 +83,11 @@ uf_check "a set -e / set -u / nocasematch caller under a readonly LC_ALL=C: the 
 kt_test_section "032: a damaged text fails at its first use, the shell goes on"
 
 # (the image text changed in place: the start reads no size, the end mark of
-# TPt's text broken, a syntax error put into TAbs's)
+# TPt's text broken (L4a: the text is evaluated, its mark names another class —
+# the in-text check is kk._lazy_reg's, not the image start's), a syntax error
+# put into TAbs's)
 uf_run 'f=$FX/img/'"$V2"'; cp "$f" "$FX/v2.bak"; LC_ALL=C; IFS= read -r -d "" z < "$f"; z=${z/$'\''\n'\''__kk_lz_end=TPt/$'\''\n'\''__kk_lz_end=TPx}; z=${z/$'\''\n'\''__kk_lz_end=TAbs/$'\''\n'\''if then$'\''\n'\''__kk_lz_end=TAbs}; printf "%s" "$z" > "$f"; export KBOOL_IMAGE_LAZY=on; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBG"' < "$FX/e.txt"; TPt.new p1; echo "rc=$?"; TPt.new p2 2>/dev/null; echo "again rc=$?"; TAbs.new a1 2>"$FX/e2.txt"; echo "rc=$? state=${_KKLASS_LAZY[TAbs]:0:1} methods=${TAbs_class_methods+set}"; TLeaf.new o3 d >/dev/null; echo "leaf rc=$? alive"; cp "$FX/v2.bak" "$f"; while IFS= read -r l; do echo "${l##*: }"; done < "$FX/e2.txt"'
-[[ $UF_OUT == "kbool: image: loaded from"$'\n'"kklass: class TPt cannot be loaded: its text has no end mark (cut or damaged), not evaluated"$'\n'"rc=1"$'\n'"again rc=1"$'\n'"rc=1 state=f methods="$'\n'"leaf rc=0 alive"$'\n'*"syntax error near unexpected token "*$'\n'"the eval of its text failed (rc "*") or stopped before the end mark" ]]
+[[ $UF_OUT == "kbool: image: loaded from"$'\n'"kklass: class TPt cannot be loaded: the eval of its text stopped before the end mark"$'\n'"rc=1"$'\n'"again rc=1"$'\n'"rc=1 state=f methods="$'\n'"leaf rc=0 alive"$'\n'*"syntax error near unexpected token "*$'\n'"the eval of its text failed (rc "*") or stopped before the end mark" ]]
 uf_check "a damaged lazy text: the start hits; its first use is rc 1 with one line on stderr, every later use too; other classes load" $?
 
 # ---------------------------------------------------------------------------
@@ -105,5 +107,86 @@ uf_check "a lazy image whose hook fails is undone: its class dropped, never load
 uf_run 'export KBOOL_IMAGE_LAZY=on; '"$H"'; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBG"' < "$FX/e.txt"; st() { declare -p TLeaf_parent_class; echo "${_KKLASS_LAZY[TLeaf]}"; declare -f TLeaf.new TLeaf.sm TLeaf.Bump; declare -F TLeaf.foo; }; a=$(st); e=${_KKLASS_LAZY[TLeaf]}; s=${e##*$'\''\037'\''}; t=$__kk_lz_TLeaf; kk._lazy_drop TLeaf; unset TLeaf_parent_class; declare -F TLeaf.new || echo dropped; __kk_lz_TLeaf=$t; kk._lazy_reg TLeaf TMid __kk_lz_TLeaf $s; echo "reg rc=$?"; b=$(st); [[ $a == "$b" ]] && echo same; TLeaf.new o4 >/dev/null; echo "rc=$?"'
 [[ $UF_OUT == "kbool: image: loaded from"$'\n'"dropped"$'\n'"reg rc=0"$'\n'"same"$'\n'"rc=0" ]]
 uf_check "the registration in the image equals kk._lazy_reg's (the parent scalar, the entry, the stubs) [Q2]" $?
+
+# ---------------------------------------------------------------------------
+kt_test_section "032: B (L4a) — the eager tables as compound assignments, a caller's local of their name"
+
+# lzt: an eager table of plain keys (folded into `LZT_M=(…)`), a key with a
+# control byte (an element line, then `LZT_M+=(…)`), a key with a blank (the
+# loop form); an indexed list with a CR value (an element line)
+if_unit "$FX" lzt <<'EOF'
+declare -gA LZT_M=([a]=1 [b]=2 [c.d]=3 [$'\t']=tab ["k y"]=5 [e]=6 [f]=7)
+declare -ga LZT_L=(x "y z")
+LZT_L[2]=$'cr\r' LZT_L[3]=w
+lzt.s() { local k; for k in "${!LZT_M[@]}"; do printf '%q=%q\n' "$k" "${LZT_M[$k]}"; done | LC_ALL=C sort; declare -p LZT_L; }
+EOF
+touch -t 202001010000 "$FX"/kcl/lzt/lzt.sh
+# lztf.sh FORMAT — "forms ok" when the lzt image of FORMAT (v1 / v2) holds
+# those forms (the control-byte key's place in the table's order is the
+# hash's: a run before it or not, `+=` after it when one follows)
+cat > "$FX/lztf.sh" <<'EOF'
+for f in "$FX"/img/lzt-*.img; do
+    IFS= read -r l < "$f"
+    [[ $l == "# kbool image $1 "* ]] || continue
+    IFS= read -r -d '' z < "$f"
+    t=$'\n'"LZT_M[\$'\\t']=tab"$'\n'
+    l=$'\n'"LZT_L=([0]=x [1]=y\\ z)"$'\n'"LZT_L[2]=\$'cr\\r'"$'\n'"LZT_L+=([3]=w)"$'\n'
+    [[ $z == *$'\n'"declare -gA LZT_M=()"$'\n'* && ( $z == *$'\n'"LZT_M=(["* || $z == *$'\n'"LZT_M+=(["* ) \
+       && $z == *"[a]=1"* && $z == *"[c.d]=3"* && $z == *"$t"* && $z == *$'\n'"declare -ga LZT_L=()$l"* \
+       && $z == *"__kk_img_k=(k\\ y)"* && $z != *$'\n'"LZT_M[a]="* ]] && echo "forms ok"
+done
+EOF
+for v in off on; do
+    F=v1; [[ $v == off ]] || F=v2
+    # (VERBOSE_KKLASS=debug in every run that may hit: it is a key row)
+    uf_run 'export KBOOL_IMAGE_LAZY='"$v"'; '"$H"'; VERBOSE_KKLASS=debug; kk.image lzt 2>/dev/null; echo "rc=$?"; source "$FX/lztf.sh" '"$F"
+    [[ $UF_OUT == "rc=0"$'\n'"forms ok" ]]
+    uf_check "$F: the eager tables as \`declare -g<a|A> X=()\` + \`X=([k]=v …)\`, element lines for a CR value and a control-byte key (then \`X+=(…)\`), the loop form for a key with a blank" $?
+    uf_run 'export KBOOL_IMAGE_LAZY='"$v"'; '"$H"'; VERBOSE_KKLASS=debug; kk.image lzt 2>/dev/null; echo "${__KK_UNIT_PID[lzt]-image}"; lzt.s'
+    A=$UF_OUT
+    uf_run "$H"'; KBOOL_IMAGE=off kk.image lzt; echo "${__KK_UNIT_PID[lzt]+normal}"; lzt.s'
+    [[ $A == "image"$'\n'"${UF_OUT#normal$'\n'}" && $UF_OUT == "normal"$'\n'* && $A == *"k\\ y=5"* && $A == *"\$'\\t'=tab"* && $A == *"[2]=\$'cr\\r'"* ]]
+    uf_check "$F: a hit reads the folded tables back to the plain load's elements (the CR value, the control-byte key and the blank key too)" $?
+    uf_run 'export KBOOL_IMAGE_LAZY='"$v"'; '"$H"'; VERBOSE_KKLASS=debug; f() { local -A LZT_M=([mine]=x); kk.image lzt 2>"$FX/e.txt"; echo "rc=$? ${__KK_UNIT_PID[lzt]+normal} in: $(declare -p LZT_M)"; }; f; lzt.s; grep -c "'\''LZT_M'\'' exists in this shell already" "$FX/e.txt"'
+    A=$UF_OUT
+    uf_run "$H"'; f() { local -A LZT_M=([mine]=x); KBOOL_IMAGE=off kk.image lzt 2>/dev/null; echo "rc=$? normal in: $(declare -p LZT_M)"; }; f; lzt.s; echo 1'
+    [[ $A == "$UF_OUT" && $A == "rc=0 normal in: declare -A LZT_M=([mine]=\"x\" )"$'\n'* ]]
+    uf_check "$F: a caller's \`local -A\` of an eager table's name: the start refuses (the clash check — what makes \`X=(…)\` safe there), a plain kk.uses; the caller's local untouched, the global table complete — as a plain load in that caller" $?
+done
+
+# lzloc.sh MODE (evaluated by st.sh, both modes) — a function holding locals
+# of every class table name of TBase and TMid (`local`, `local -a` or
+# `local -A` after the table's kind; the names from a subshell that loads
+# them) makes the FIRST use (TMid.new: under a v2 hit it loads TBase and TMid
+# from the writer's "ga" texts); its locals compared before and after
+cat > "$FX/lzloc.sh" <<'EOF2'
+__lzl_n=$( (TMid.new __lzl_o q >/dev/null 2>&1; for x in $(compgen -v TBase_) $(compgen -v TMid_); do [[ $x == *_parent_class ]] && continue; d=$(declare -p "$x"); d=${d#declare -}; echo "${d%% *}:$x"; done) )
+echo "tables ${__lzl_n//$'\n'/ }" > "$FX/lzl.$1"
+echo "before ${_KKLASS_LAZY[TMid]:0:1}${_KKLASS_LAZY[TBase]:0:1}" >> "$FX/lzl.$1"
+__lzl_f() {
+    local __lzl_x __lzl_b __lzl_a
+    for __lzl_x in $__lzl_n; do
+        case ${__lzl_x%%:*} in
+            *A*) local -A "${__lzl_x#*:}"; printf -v "${__lzl_x#*:}[z]" LOCAL ;;
+            *a*) local -a "${__lzl_x#*:}"; printf -v "${__lzl_x#*:}[0]" LOCAL ;;
+            *)   local "${__lzl_x#*:}=LOCAL" ;;
+        esac
+    done
+    __lzl_b=$(for __lzl_x in $__lzl_n; do declare -p "${__lzl_x#*:}"; done)
+    TMid.new __lzl_m q >/dev/null 2>&1
+    echo "new rc=$?" >> "$FX/lzl.$1"
+    __lzl_a=$(for __lzl_x in $__lzl_n; do declare -p "${__lzl_x#*:}"; done)
+    [[ $__lzl_a == "$__lzl_b" && $__lzl_b == *'[z]="LOCAL"'* && $__lzl_b == *'="LOCAL"'* ]] && echo "locals kept" >> "$FX/lzl.$1"
+}
+__lzl_f "$1"
+echo "after ${_KKLASS_LAZY_DONE[TMid]-}${_KKLASS_LAZY_DONE[TBase]-}" >> "$FX/lzl.$1"
+unset -v __lzl_n; unset -f __lzl_f
+EOF2
+uf_run 'export KBOOL_IMAGE_LAZY=on; bash "$FX/st.sh" plain "$FX/p3.d" '\''source "$FX/lzloc.sh" plain'\''; bash "$FX/st.sh" hit "$FX/h3.d" '\''source "$FX/lzloc.sh" hit'\''; bash "$FX/lcmp.sh" "$FX/p3.d" "$FX/h3.d"; cat "$FX/lzl.plain"; echo ===; cat "$FX/lzl.hit"'
+A=${UF_OUT#*$'\n'}; A=${A%%$'\n'===*}; B=${UF_OUT##*$'\n'===$'\n'}
+[[ $UF_OUT == "cmp rc=0 "$'\n'* && ${A%%$'\n'before*} == "${B%%$'\n'before*}" && $A == *"A:TBase_method_owner"* && $A == *"a:TBase_class_methods"* && $A == *"-:TBase_static_Count"* \
+   && $A == *$'\n'"before "$'\n'"new rc="*$'\n'"locals kept"$'\n'"after " \
+   && $B == *$'\n'"before pp"$'\n'"new rc="*$'\n'"locals kept"$'\n'"after 11" && ${A#*new rc=}11 == "${B#*new rc=}" ]]
+uf_check "a v2 start, then the first use (TMid.new: TBase and TMid load) inside a function holding locals (\`local\`, \`local -a\`, \`local -A\`) of every class table name: the locals untouched, the globals equal a plain load's" $?
 
 kt_test_log "032_ImageLazy.sh completed"

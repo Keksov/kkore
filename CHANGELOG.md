@@ -9,6 +9,29 @@ Commit hashes in parentheses point at the change for readers who want the diff.
 
 ## Unreleased
 
+### Smaller, quicker image bodies (2026-12-12, LAZY_PLAN L4a)
+
+The image writer (`kimage.sh`) writes the arrays of the eager part as
+`declare -g<a|A> X=()` followed by one compound assignment `X=([k]=v …)`
+instead of one `X[k]=v` line per element (`kk._img__vals`; "B" of LAZY_PLAN
+§7.6). An element whose value holds a CR (Git-bash and MSYS2 drop a CR inside
+a compound assignment) and an associative key with a control byte keep their
+element line (the elements after it follow as `X+=(…)`, so the order is the
+table's); keys that are not plain keep the loop form. Like the element lines,
+`X=(…)` assigns through the caller's scope: safe because a start refuses an
+image whose names a caller can see (`kk._image__clash`), checked by a new
+032 row (a caller's `local -A` of an eager table: a plain `kk.uses`, the local
+untouched). A lazy class's text (format v2) now declares the variables of
+one attribute set in one `declare -g` statement (the "ga" form of kklass's text
+contract). The loaded state is the same as before, `declare -p` and
+`declare -f` text for text (fv.dlg v1 and v2, every lazy class loaded, Git-bash
+and Cygwin). fv.dlg's v1 image is 14% smaller (1.89 → 1.62 MB), the v2 image
+5% (1.69 → 1.60 MB); its source takes 5-8% less for v1, 2-5% for v2 (laptop).
+No format string or key row changed: a start sources the body and never parses
+it, and an image of the old writer is stale anyway (`kimage.sh` is a checked
+file). kkore 032's damaged-text row now expects the loader's executed-mark
+message (the in-text check moved to `kk._lazy_reg`).
+
 ### Lazy images are the default (2026-12-12, LAZY_PLAN option D, decision 4)
 
 `KBOOL_IMAGE_LAZY` now defaults to **on**: `kk.image` writes and starts

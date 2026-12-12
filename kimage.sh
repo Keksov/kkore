@@ -119,10 +119,14 @@
 #   __kk_img_fns=(…) __kk_img_ro=(…)                 the undo's lists, before any function
 #   <functions>                                      declare -f, CR-rewritten (new ones; chained,
 #                                                    also the earlier ones this call redefined)
-#   <variables>                                      declare -g…; arrays X=() then X[k]=v; an
-#                                                    associative key that is not plain (and has no
-#                                                    control byte) through two %q arrays and a loop
-#   <final block>                                    kklass tables; (chained) the deltas on
+#   <variables>                                      declare -g…; arrays `declare -g<a|A> X=()` then
+#                                                    `X=([k]=v …)` (kk._img__vals; since L4a, B of
+#                                                    LAZY_PLAN §7.6 — before it X[k]=v lines); an
+#                                                    element line X[k]=v for a value with a CR and an
+#                                                    associative key with a control byte (then the
+#                                                    rest `X+=(…)`); a key that is not plain (and has
+#                                                    no control byte) through two %q arrays and a loop
+#   <final block>                                    kklass tables (the same forms); (chained) the deltas on
 #                                                    pre-existing slots (X[k]=v, unset -v 'X[k]',
 #                                                    X=v); then the readonly flags
 #   <kkore registration>                             the base list's new values: LAST
@@ -137,6 +141,13 @@
 # request (--forget of a request whose 64-character name is another's);
 # __kk_img_stime = the second the stamps were taken in (the racy rule of the
 # whole-second flavours).
+# The variables' forms (and a lazy class's text, the "ga" form) changed in
+# L4a without a new format string or key row: a start sources the body and
+# never parses it (only the header lines and #V), so the old and the new
+# forms read back to one state; and an image written before is stale anyway
+# — kimage.sh is one of the kkore files every start checks (a changed file
+# means a normal load and a new image written over the old one under the
+# same name), and release archives differ in KBOOL_VERSION (a key row).
 #
 # The format v2 (the default; KBOOL_IMAGE_LAZY=off writes v1; LAZY_PLAN stage L1) is v1 with lazy
 # classes (kk._img__lazy decides which, and makes their part):
@@ -2658,18 +2669,38 @@ kk._img__arr() {
     fi
 }
 
-# kk._img__vals NAME [ATTRS] — NAME's elements as `NAME[%q]=%q` lines, one
-# chunk into __kk_imw_P (the keys' and the values' expansions walk one table
-# in one order). An associative array's key whose %q form is not plain
+# kk._img__vals NAME [ATTRS] — NAME's elements after its `declare -g… NAME=()`
+# line, one chunk into __kk_imw_P (the keys' and the values' expansions walk
+# one table in one order), in the order a table iterates them (an
+# associative table's `declare -p` order follows its insertion order):
+#   - runs of elements as compound assignments, `NAME=([%q]=%q …)` (then
+#     `NAME+=(…)` after an element line): "B" of LAZY_PLAN §7.6 / §7.7 —
+#     cheaper to source than a line per element;
+#   - an element line `NAME[%q]=%q` for a value with a CR (Git-bash's and
+#     MSYS2's bash drop a CR inside a compound assignment) and for an
+#     associative key with a control byte (kk._img__loopkey);
+#   - the loop form (below) for the other keys that are not plain, last.
+# Neither `NAME=(…)` nor `NAME[k]=v` is `declare -g`: both assign through the
+# caller's dynamic scope. Safe here because the start refuses an image any of
+# whose names is visible in the caller's view — a caller's local of any kind
+# included — before a byte of it is sourced: kimghit.sh kk._image__clash
+# (called from kk._image__fits, `if [[ $__kk_img_vs == "#V$__KK_SEP"* ]];
+# then kk._image__clash …`), which kkore 027 and 032 cover. (A lazy class's
+# text cannot rely on it — it runs at the first use, under any caller —, so
+# it keeps every variable in `declare -g`: kklass.sh "Lazy classes".)
+# An associative array's key whose %q form is not plain
 # (__KK_IMG_PLAIN) is never written into a subscript: bash 5.1 reads
 # `X[@]=v` as an assignment to every element (an error, the whole table lost
 # on an image start: fv.mouse's __FV_MS_ORD, CI run 45467673135), and quoted
 # or escaped subscripts parse differently between versions. Those keys and
 # their values go into two indexed arrays (%q elements, which every bash
 # reads alike) and a loop assigns `NAME[${__kk_img_k[i]}]=${__kk_img_v[i]}`:
-# a subscript that is one expansion, taken as the key.
+# a subscript that is one expansion, taken as the key. (A value's %q form
+# holding `\r` — a CR, or a backslash before an r — takes the element line:
+# a spare line at worst.)
 kk._img__vals() {
-    local __kk_imz_qk __kk_imz_qv __kk_imz_i __kk_imz_n __kk_imz_c
+    local __kk_imz_qk __kk_imz_qv __kk_imz_i __kk_imz_n __kk_imz_c="" __kk_imz_s __kk_imz_a="=" \
+          __kk_imz_x __kk_imz_y
     local -a __kk_imz_k=() __kk_imz_v=() __kk_imz_z=() __kk_imz_uk=() __kk_imz_uv=() __kk_imz_r=()
     eval 'printf -v __kk_imz_qk "%q\n" "${!'"$1"'[@]}"; printf -v __kk_imz_qv "%q\n" "${'"$1"'[@]}"'
     __kk_imz_k=($__kk_imz_qk)
@@ -2677,18 +2708,32 @@ kk._img__vals() {
     __kk_imz_n=${#__kk_imz_k[@]}
     if [[ ${2-} == *A* ]]; then eval '__kk_imz_r=("${!'"$1"'[@]}")'; fi
     for (( __kk_imz_i = 0; __kk_imz_i < __kk_imz_n; __kk_imz_i++ )); do
-        if [[ ${2-} == *A* && ${__kk_imz_k[__kk_imz_i]} == *[!$__KK_IMG_PLAIN]* ]] \
-           && kk._img__loopkey "${__kk_imz_r[__kk_imz_i]}"; then
-            __kk_imz_uk+=("${__kk_imz_k[__kk_imz_i]}")
-            __kk_imz_uv+=("${__kk_imz_v[__kk_imz_i]}")
-        else
-            __kk_imz_z+=("${__kk_imz_k[__kk_imz_i]}" "${__kk_imz_v[__kk_imz_i]}")
+        __kk_imz_x=${__kk_imz_k[__kk_imz_i]} __kk_imz_y=${__kk_imz_v[__kk_imz_i]}
+        if [[ $__kk_imz_x == *[!$__KK_IMG_PLAIN]* ]]; then
+            # (only an associative key is not plain: an index is digits)
+            if kk._img__loopkey "${__kk_imz_r[__kk_imz_i]}"; then
+                __kk_imz_uk+=("$__kk_imz_x")
+                __kk_imz_uv+=("$__kk_imz_y")
+                continue
+            fi
+        elif [[ $__kk_imz_y != *'\r'* ]]; then
+            __kk_imz_z+=("$__kk_imz_x" "$__kk_imz_y")
+            continue
         fi
+        # an element line (a CR value, a key with a control byte), after the run so far
+        if (( ${#__kk_imz_z[@]} )); then
+            printf -v __kk_imz_s ' [%s]=%s' "${__kk_imz_z[@]}"
+            __kk_imz_c+="$1$__kk_imz_a(${__kk_imz_s# })"$'\n'
+            __kk_imz_z=()
+        fi
+        __kk_imz_c+="$1[$__kk_imz_x]=$__kk_imz_y"$'\n'
+        __kk_imz_a="+="
     done
     if (( ${#__kk_imz_z[@]} )); then
-        printf -v __kk_imz_c "$1[%s]=%s\n" "${__kk_imz_z[@]}"
-        __kk_imw_P+=("$__kk_imz_c")
+        printf -v __kk_imz_s ' [%s]=%s' "${__kk_imz_z[@]}"
+        __kk_imz_c+="$1$__kk_imz_a(${__kk_imz_s# })"$'\n'
     fi
+    if [[ -n $__kk_imz_c ]]; then __kk_imw_P+=("$__kk_imz_c"); fi
     if (( ${#__kk_imz_uk[@]} )); then
         kk._img__loop "$1" "${__kk_imz_uk[*]}" "${__kk_imz_uv[*]}"
     fi
@@ -2899,10 +2944,10 @@ kk._img__fnt() {   # ARRAY
 kk._img__lazy() {
     [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
     local - IFS=$'\n' __kk_iml_x __kk_iml_c __kk_iml_y __kk_iml_k __kk_iml_t __kk_iml_q __kk_iml_at __kk_iml_cr __kk_iml_p="" \
-          __kk_iml_dr=0 __kk_iml_s __kk_iml_n __kk_inst_cls="" __kk_imj_fn __kk_iml_part=""
-    local -a __kk_iml_a=() __kk_iml_b=() __kk_iml_st=() __kk_iml_l=() __kk_iml_ks=() __kk_iml_vs=()
+          __kk_iml_dr=0 __kk_iml_s __kk_iml_n __kk_inst_cls="" __kk_imj_fn __kk_iml_part="" __kk_iml_e=""
+    local -a __kk_iml_a=() __kk_iml_b=() __kk_iml_st=() __kk_iml_l=() __kk_iml_ks=() __kk_iml_vs=() __kk_iml_go=()
     local -A __kk_iml_cand=() __kk_iml_eg=() __kk_iml_reg=() __kk_iml_nv=() __kk_iml_vc=() __kk_iml_fc=() __kk_iml_ss=() \
-          __kk_iml_mine=() __kk_iml_pre=() __kk_iml_ic=() __kk_iml_tx=()
+          __kk_iml_mine=() __kk_iml_pre=() __kk_iml_ic=() __kk_iml_tx=() __kk_iml_g=()
     set +u
     # the verdict on the function texts first (the lazy texts need it)
     if [[ -z $__kk_imk_rw ]]; then kk._img__fnchk || return 1; fi
@@ -2997,44 +3042,55 @@ kk._img__lazy() {
     # eager (__kk_imk_lzdb: the debug lines), its ancestors with it below
     for __kk_iml_c in "${__kk_imk_cls[@]}"; do
         [[ -n ${__kk_iml_cand[$__kk_iml_c]-} && -z ${__kk_iml_eg[$__kk_iml_c]-} ]] || continue
-        __kk_iml_t=""
+        # (the "ga" form, kklass.sh "Lazy classes": the variables of one
+        # attribute set in ONE `declare -g<ATTRS> N1=… N2 …` statement —
+        # __kk_iml_g[x<ATTRS>] its words, __kk_iml_go the sets in their
+        # first-seen order —; an array with a CR on its own: __kk_iml_e)
+        __kk_iml_t="" __kk_iml_e=""
+        __kk_iml_g=() __kk_iml_go=()
         __kk_iml_vs=(${__kk_iml_vc[$__kk_iml_c]-})
         for __kk_iml_x in "${__kk_iml_vs[@]}"; do
             [[ $__kk_iml_x != "${__kk_iml_c}_parent_class" ]] || continue     # (the registration's)
             __kk_iml_at=${!__kk_iml_x@a}
             if [[ -n ${__kk_imk_inv[$__kk_iml_x]-} ]]; then
                 # declared, never assigned (kk._img__inv)
-                __kk_iml_t+="declare -g${__kk_imk_invf[$__kk_iml_x]-} $__kk_iml_x"$'\n'
+                __kk_iml_at=${__kk_imk_invf[$__kk_iml_x]-}
+                __kk_iml_q=" $__kk_iml_x"
             elif [[ $__kk_iml_at == *[aA]* ]]; then
                 eval '__kk_iml_q=${#'"$__kk_iml_x"'[@]}'
                 if (( ! __kk_iml_q )); then
-                    __kk_iml_t+="declare -g$__kk_iml_at $__kk_iml_x=()"$'\n'
-                    continue
-                fi
-                eval 'printf -v __kk_iml_k "%q\n" "${!'"$__kk_iml_x"'[@]}"; printf -v __kk_iml_s "%q\n" "${'"$__kk_iml_x"'[@]}"'
-                __kk_iml_a=($__kk_iml_k)
-                __kk_iml_b=($__kk_iml_s)
-                __kk_iml_st=()
-                for (( __kk_iml_n = 0; __kk_iml_n < ${#__kk_iml_a[@]}; __kk_iml_n++ )); do
-                    __kk_iml_st+=("${__kk_iml_a[__kk_iml_n]}" "${__kk_iml_b[__kk_iml_n]}")
-                done
-                eval '__kk_iml_q="${!'"$__kk_iml_x"'[*]}${'"$__kk_iml_x"'[*]}"'
-                if [[ $__kk_iml_q == *"$__kk_iml_cr"* ]]; then
-                    # (a CR: Git-bash's 5.3 drops it from a compound assignment)
-                    printf -v __kk_iml_q "$__kk_iml_x[%s]=%s\n" "${__kk_iml_st[@]}"
-                    __kk_iml_t+="declare -g$__kk_iml_at $__kk_iml_x=()"$'\n'$__kk_iml_q
+                    __kk_iml_q=" $__kk_iml_x=()"
                 else
+                    eval 'printf -v __kk_iml_k "%q\n" "${!'"$__kk_iml_x"'[@]}"; printf -v __kk_iml_s "%q\n" "${'"$__kk_iml_x"'[@]}"'
+                    __kk_iml_a=($__kk_iml_k)
+                    __kk_iml_b=($__kk_iml_s)
+                    __kk_iml_st=()
+                    for (( __kk_iml_n = 0; __kk_iml_n < ${#__kk_iml_a[@]}; __kk_iml_n++ )); do
+                        __kk_iml_st+=("${__kk_iml_a[__kk_iml_n]}" "${__kk_iml_b[__kk_iml_n]}")
+                    done
+                    eval '__kk_iml_q="${!'"$__kk_iml_x"'[*]}${'"$__kk_iml_x"'[*]}"'
+                    if [[ $__kk_iml_q == *"$__kk_iml_cr"* ]]; then
+                        # (a CR: Git-bash's 5.3 drops it from a compound assignment)
+                        printf -v __kk_iml_q "$__kk_iml_x[%s]=%s\n" "${__kk_iml_st[@]}"
+                        __kk_iml_e+="declare -g$__kk_iml_at $__kk_iml_x=()"$'\n'$__kk_iml_q
+                        continue
+                    fi
                     printf -v __kk_iml_q ' [%s]=%s' "${__kk_iml_st[@]}"
-                    __kk_iml_t+="declare -g$__kk_iml_at $__kk_iml_x=(${__kk_iml_q# })"$'\n'
+                    __kk_iml_q=" $__kk_iml_x=(${__kk_iml_q# })"
                 fi
             elif [[ -z ${!__kk_iml_x+x} ]]; then
-                eval '__kk_iml_q=${'"$__kk_iml_x"'[@]@a}'
-                __kk_iml_t+="declare -g$__kk_iml_q $__kk_iml_x"$'\n'
+                eval '__kk_iml_at=${'"$__kk_iml_x"'[@]@a}'
+                __kk_iml_q=" $__kk_iml_x"
             else
-                printf -v __kk_iml_q 'declare -g%s %s=%q\n' "$__kk_iml_at" "$__kk_iml_x" "${!__kk_iml_x}"
-                __kk_iml_t+=$__kk_iml_q
+                printf -v __kk_iml_q ' %s=%q' "$__kk_iml_x" "${!__kk_iml_x}"
             fi
+            [[ -n ${__kk_iml_g[x$__kk_iml_at]+x} ]] || __kk_iml_go+=("x$__kk_iml_at")
+            __kk_iml_g[x$__kk_iml_at]+=$__kk_iml_q
         done
+        for __kk_iml_k in "${__kk_iml_go[@]}"; do
+            __kk_iml_t+="declare -g${__kk_iml_k#x}${__kk_iml_g[$__kk_iml_k]}"$'\n'
+        done
+        __kk_iml_t+=$__kk_iml_e
         __kk_iml_a=(${__kk_iml_fc[$__kk_iml_c]-})
         __kk_imj_fn=""
         kk._img__fnt __kk_iml_a || return 1
@@ -3210,7 +3266,7 @@ kk._img__text() {
     # of ~150 KB costs ~0.4 s on the MSYS-family runtimes)
     __kk_imj_s=$__kk_imj_l0$'\n'$__kk_imj_l1$'\n'$__kk_imj_l2$'\n'$__kk_imj_l3$'\n'$__kk_imj_l4$'\n'
     __kk_imw_P=("# kbool image ${__kk_im_fv:-v1} ${#__kk_imj_s} $(( ${#__kk_imj_l0} + 1 )) ${#__kk_imj_v}"$'\n'"$__kk_imj_s" "$__kk_imj_v" "$__kk_imj_x$__kk_imj_fn")
-    # the variables (declare -g, never -r / -x; arrays element by element);
+    # the variables (declare -g, never -r / -x; arrays `X=()` then kk._img__vals);
     # kklass's tables in the final block, then the readonly flags
     for __kk_imj_x in "${__kk_imk_ro[@]}"; do __kk_imj_isro[$__kk_imj_x]=1; done
     for __kk_imj_p in 0 1; do

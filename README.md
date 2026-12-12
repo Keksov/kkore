@@ -393,6 +393,22 @@ tables makes the writer refuse the lazy image (its simulated start runs the hook
 any class is loaded) until the class is named there. The image folder keeps its name
 `…/image/v1` for both formats.
 
+**What an image holds.** Plain bash, sourced by the start and never parsed
+(only its header lines are read): the functions as `declare -f` prints them,
+the variables as `declare -g` statements, every array as `declare -g<a|A> X=()`
+followed by one compound assignment `X=([k]=v …)` — an element whose value holds
+a CR byte and an associative key with a control byte get a line of their own
+(MSYS2 and Git-bash drop a CR inside a compound assignment), a key with
+blanks or quotes goes through a small loop. Such a compound assignment, like
+an element line, would write into a caller's local of that name: the start
+refuses an image any of whose names the caller can see (above). A lazy class's
+text declares its tables in a few `declare -g` statements (one per attribute
+set), which skip a caller's locals — the text runs at the class's first use,
+under any caller. The layout is documented in `kimage.sh` (the format
+comment). Since these forms are only sourced, a writer that changes them needs
+no new format string: `kimage.sh` is one of the checked files, so an image of
+an older writer is stale and written again.
+
 **Limits.**
 
 * An image is valid for the earlier units *as their own load leaves them*, plus the checks
