@@ -9,6 +9,19 @@ Commit hashes in parentheses point at the change for readers who want the diff.
 
 ## Unreleased
 
+### Lazy images are the default (2026-12-12, LAZY_PLAN option D, decision 4)
+
+`KBOOL_IMAGE_LAZY` now defaults to **on**: `kk.image` writes and starts
+format v2 (lazy classes) unless `KBOOL_IMAGE_LAZY=off`, which keeps the v1
+images byte for byte as before (the two stay keyed apart, so both kinds of
+file stay valid side by side). Another value means `on`, plus the debug line
+`KBOOL_IMAGE_LAZY=X is not on|off; using on`. The switch is in
+`kk._image_prep` (`kimghit.sh`); the rest is docs. The CI bench (LAZY_PLAN
+§7.5) decided it: a `fvdlg --msgbox` start through the v2 image takes about
+0.89-0.94 of the v1 time, an `fvserve` hello start about 0.80, and no row
+is slower. The earlier entry below says "off (the default)": that was the
+state until this change.
+
 ### Lazy classes in an image (2026-12-11, LAZY_PLAN option D, stage L1)
 
 `KBOOL_IMAGE_LAZY=on` makes `kk.image` write and start **format v2**: the

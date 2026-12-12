@@ -83,21 +83,21 @@ clash "the lazy table (_KKLASS_LAZY) exists: a plain kk.uses" 'declare -gA _KKLA
 # ---------------------------------------------------------------------------
 kt_test_section "033: the format switch"
 
-uf_run 'for v in "" on "" on; do KBOOL_IMAGE_LAZY=$v "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBF"' < "$FX/e.txt"; echo "lazy=${#_KKLASS_LAZY[@]}"'\''; done'
+uf_run 'for v in off on off on; do KBOOL_IMAGE_LAZY=$v "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBF"' < "$FX/e.txt"; echo "lazy=${#_KKLASS_LAZY[@]}"'\''; done'
 [[ $UF_OUT == "kbool: image: no image lzb-"*$'\n'"kbool: image: wrote lzb-"*$'\n'"kbool: image: writer profile (ms)"*$'\n'"lazy=0"$'\n'"kbool: image: loaded from lzb-"*$'\n'"lazy=5"$'\n'"kbool: image: loaded from lzb-"*$'\n'"lazy=0"$'\n'"kbool: image: loaded from lzb-"*$'\n'"lazy=5" ]]
 uf_check "off, on, off, on: each setting hits its own image (v1, v2), the other one stays" $?
 
 # a v1 file under the v2 name (and back): the header tells them apart — a
 # miss; one written an hour ago (if_age: a younger one is a 10-minute hold,
 # a writer's race) is written again in the right format
-PATHS='"$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image --path lzb 2>/dev/null'\''; KBOOL_IMAGE_LAZY=on "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image --path lzb 2>/dev/null'\'
+PATHS='KBOOL_IMAGE_LAZY=off "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image --path lzb 2>/dev/null'\''; KBOOL_IMAGE_LAZY=on "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image --path lzb 2>/dev/null'\'
 uf_run "$PATHS"
 LV1=${UF_OUT%%$'\n'*} LV2=${UF_OUT#*$'\n'}
 cp "$LV2" "$FX/v2.keep" && cp "$LV1" "$LV2" && if_age "$LV2" 3600
 uf_run 'KBOOL_IMAGE_LAZY=on "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBF"' < "$FX/e.txt"'\''; IFS= read -r l < "'"$LV2"'"; echo "${l% * * *}"'
 A=$UF_OUT
 cp "$FX/v2.keep" "$LV1" && if_age "$LV1" 3600
-uf_run '"$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBF"' < "$FX/e.txt"'\''; IFS= read -r l < "'"$LV1"'"; echo "${l% * * *}"'
+uf_run 'KBOOL_IMAGE_LAZY=off "$BASH" -c '\''source "$FX/kbool.sh" || exit 9; VERBOSE_KKLASS=debug kk.image lzb 2>"$FX/e.txt"; '"$DBF"' < "$FX/e.txt"'\''; IFS= read -r l < "'"$LV1"'"; echo "${l% * * *}"'
 UF_OUT="$A"$'\n'"$UF_OUT"
 [[ $LV1 != "$LV2" && $UF_OUT == "kbool: image: not an image of format v2, or its header is incomplete"*$'\n'"kbool: image: wrote lzb-"*$'\n'*"# kbool image v2"$'\n'"kbool: image: not an image of format v1, or its header is incomplete"*$'\n'"kbool: image: wrote lzb-"*$'\n'*"# kbool image v1" ]]
 uf_check "a v1 file where on looks (and a v2 file where off looks): a miss, rewritten in the right format" $?

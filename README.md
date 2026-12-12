@@ -214,7 +214,7 @@ kk.settings greet._settings; echo "rc=$?"    # => rc=2
 
 ### `kk.lazy --eager CLASS...` — keep a class eager in a lazy image
 
-Only for images of format v2 (`KBOOL_IMAGE_LAZY=on`, under `kk.image` below): a class
+Only for images of format v2 (the default, `KBOOL_IMAGE_LAZY=on`, under `kk.image` below): a class
 named here is loaded at the start through the image (with its ancestors) instead of at
 its first use. Call it in the unit file, for a class whose tables something reads before
 any call of it. Recorded under the unit being loaded, dropped with it; a class of another
@@ -293,7 +293,7 @@ next start hits. What to know:
 | `KBOOL_IMAGE_DIR=DIR` | the image folder (absolute). Default: `$XDG_CACHE_HOME/kbool/image/v1`, else `~/.cache/kbool/image/v1` on Linux, macOS and BSD; on Git-bash, MSYS2 and Cygwin `%LOCALAPPDATA%\kbool\image\v1`, else `%USERPROFILE%\AppData\Local\…`, else `~/.cache/…`. Root uses images only under `KBOOL_IMAGE_DIR` |
 | `KBOOL_IMAGE_CHECK=stat\|dates\|hash` | how a changed file is noticed (below). Default `stat` on Linux, macOS and BSD, `dates` on the Windows runtimes; another value means the default |
 | `KBOOL_IMAGE_CHAIN=on\|off` | `on` (default): an image may sit on top of units loaded before `kk.image` (below); `off`: then a plain `kk.uses` |
-| `KBOOL_IMAGE_LAZY=on\|off` | `off` (default): image format v1, every class loaded at the start; `on`: format v2, **lazy classes** (below), in an image file of its own (both stay valid side by side); another value means `off` |
+| `KBOOL_IMAGE_LAZY=on\|off` | `on` (default): image format v2, **lazy classes** (below), in an image file of its own; `off`: format v1, every class loaded at the start (both stay valid side by side); another value means `on` |
 | `VERBOSE_KKLASS=debug` | one `kbool: image: …` line on stderr for every decision (hit, miss, why no image) |
 
 **What makes an image valid.** Each image belongs to one *key*: the kbool folder, the bash
@@ -358,7 +358,7 @@ no checksum). The image folder is pruned on every write: images older than 30 da
 a removed kbool tree, more than 8 per request and earlier units, 16 per request name, 64
 or 256 MB per folder.
 
-**Lazy classes (`KBOOL_IMAGE_LAZY=on`, format v2).** A start through a v2 image does
+**Lazy classes (format v2, the default; `KBOOL_IMAGE_LAZY=off` writes v1).** A start through a v2 image does
 not create the classes' tables and methods: each class the load built gets its parent
 name, one small stub per `CLASS.*` function and an entry in kklass's lazy registry; its
 tables and functions are kept as one text that is evaluated at the class's first use

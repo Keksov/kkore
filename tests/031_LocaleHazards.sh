@@ -121,8 +121,8 @@ uf_check "kk._image__fits on an sq record under readonly LC_ALL=C and set -e: th
 # ---------------------------------------------------------------------------
 kt_test_section "031: set -u callers with LC_ALL unset"
 
-# HD: kk._image__hdr on ia's image (the caller's locals as kk._image_check's)
-HD='__kk_im_img=$1 __kk_im_why="" __kk_hc_1="" __kk_hc_2="" __kk_img_vs=""; declare -a __kk_im_pl=() __kk_img_files=(); kk._image__hdr; echo "hdr=$? ${__kk_im_why}"'
+# HD: kk._image__hdr on ia's image (the caller's locals as kk._image_check's; __kk_im_fv: the format kk._image_prep chose, v2 by default)
+HD='__kk_im_fv=v2 __kk_im_img=$1 __kk_im_why="" __kk_hc_1="" __kk_hc_2="" __kk_img_vs=""; declare -a __kk_im_pl=() __kk_img_files=(); kk._image__hdr; echo "hdr=$? ${__kk_im_why}"'
 SU='kk._image_stamp hash "$FX/kbool.sh"; echo "stamp=$?"; source "$FX/kkore/ktool.sh" || exit 8; ktool._banner "$FX/fk"; echo "banner=${__KTOOL_BANNER[$FX/fk]-none}"'
 uf_run "unset LC_ALL; set -u; $H; $KHIT; set -- \"$IMG_IA\"; $HD; $SU; echo survived"
 [[ $UF_OUT == "hdr=0 "$'\n'"stamp=0"$'\n'"banner=GNU fake 1.0"$'\n'"survived" ]]

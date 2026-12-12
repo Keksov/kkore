@@ -188,6 +188,7 @@ if_age() {
     IFS= read -r -d '' z < "$1" || :
     z=${z/$'\n'"#P"$'\x1f'"$t"$'\x1f'/$'\n'"#P"$'\x1f'"$n"$'\x1f'}
     z=${z/"__kk_img_wtime=$t"$'\n'/"__kk_img_wtime=$n"$'\n'}
+    z=${z/"__kk_img_wtime=$t __kk_img_lzf="/"__kk_img_wtime=$n __kk_img_lzf="}    # (format v2: __kk_img_lzf follows on the same line)
     ( umask 077; printf '%s' "$z" > "$1.age" ) && mv -f "$1.age" "$1"    # (077: as the writer makes it — under a caller umask 002 it would be 664, refused in stat mode)
 }
 

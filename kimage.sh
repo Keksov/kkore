@@ -138,7 +138,7 @@
 # __kk_img_stime = the second the stamps were taken in (the racy rule of the
 # whole-second flavours).
 #
-# The format v2 (KBOOL_IMAGE_LAZY=on; LAZY_PLAN stage L1) is v1 with lazy
+# The format v2 (the default; KBOOL_IMAGE_LAZY=off writes v1; LAZY_PLAN stage L1) is v1 with lazy
 # classes (kk._img__lazy decides which, and makes their part):
 #   # kbool image v2 N P V                           (the key says v2 as well: another file)
 #   __kk_img_units=… __kk_img_classes=… __kk_img_wtime=… __kk_img_lzf=…

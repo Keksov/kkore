@@ -97,7 +97,7 @@ for REFN in "${IMG%.img}".*.ref; do :; done     # (NAME.NONCE.ref)
 cp "$IMG" "$FX/img.full"; cp "$REFN" "$FX/ref.full"
 SZ=$(( $(wc -c < "$IMG") ))
 IFS= read -r L1 < "$IMG"
-L1=${L1#"# kbool image v1 "}
+L1=${L1#"# kbool image v"[12]" "}
 HL=$(( ${#L1} + 18 + ${L1%% *} + ${L1##* } ))   # line 1 + the header it measures + the variables' line (`N P V`, I4)
 for cut in body last; do
     # (a cut inside the header is another case: a miss, the image written again;

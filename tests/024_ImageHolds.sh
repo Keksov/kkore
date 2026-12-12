@@ -152,7 +152,7 @@ uf_run 'source "$FX/kbool.sh"; set -e; kk.image ia 2>&1; echo "survived ${__KK_U
 [[ $UF_OUT == "survived normal" ]]
 uf_check "the next start under set -e: held, a plain load, silent" $?
 
-# L3 / L5 (I4 fix round 1): line 1 must be exactly `# kbool image v1 N P V`
+# L3 / L5 (I4 fix round 1): line 1 must be exactly `# kbool image vF N P V` (F = 1, or 2 by default)
 # (before, `N P 77 V` hit); and a fresh image whose header this start cannot
 # read (its plain line still tells its write time) is held 10 minutes — not
 # written again on every start (a writer and a reader that disagree)
@@ -179,15 +179,16 @@ for f in "$FX"/img/ia-*.img; do IMG=$f; done
 IFS= read -r L1 < "$IMG"
 IFS= read -r -d '' Z < "$IMG" || :
 cp "$IMG" "$FX/img.l1"
-set -- ${L1#"# kbool image v1 "}
+FVN=${L1#"# kbool image v"}; FVN=${FVN%% *}   # (1 or 2: the format this start writes)
+set -- ${L1#"# kbool image v$FVN "}
 LN=$1 LP=$2 LV=$3
-for v in "PN:$LN $LN $LV:not an image of format v1" "P1:$LN $(( LP - 1 )) $LV:the image header is incomplete" \
-         "V1:$LN $LP $(( LV - 1 )):the image header is damaged (its variables' line)" "junk:$LN $LP 9 $LV:not an image of format v1"; do
+for v in "PN:$LN $LN $LV:not an image of format v$FVN" "P1:$LN $(( LP - 1 )) $LV:the image header is incomplete" \
+         "V1:$LN $LP $(( LV - 1 )):the image header is damaged (its variables' line)" "junk:$LN $LP 9 $LV:not an image of format v$FVN"; do
     id=${v%%:*} v=${v#*:} w=${v#*:} v=${v%%:*}
-    ( umask 077; printf '%s' "${Z/"$L1"$'\n'/"# kbool image v1 $v"$'\n'}" > "$IMG" )
+    ( umask 077; printf '%s' "${Z/"$L1"$'\n'/"# kbool image v$FVN $v"$'\n'}" > "$IMG" )
     uf_run 'source "$FX/kbool.sh"; kk._image_hitlib; kk._image_dbg() { printf "%s\n" "$*" >&2; }; kk.image --path ia 2>&1 >/dev/null | tail -1'
     [[ $UF_OUT == "--path: $w"* ]]
-    uf_check "line 1 \`# kbool image v1 $v\` ($id): no hit — '$w' [I4 fix 1, L3 L4]" $?
+    uf_check "line 1 \`# kbool image v$FVN $v\` ($id): no hit — '$w' [I4 fix 1, L3 L4]" $?
 done
 cp "$FX/img.l1" "$IMG"; rm -f "$FX"/img/*.hold
 

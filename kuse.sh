@@ -69,7 +69,7 @@
 #                           name. `kk.unit --forget` (any
 #                           drop of the unit) removes its entries. The rules for a
 #                           hook function are in "Settings hooks" below.
-#   kk.lazy --eager CLASS...  keep CLASS eager in a lazy image (KBOOL_IMAGE_LAZY=on,
+#   kk.lazy --eager CLASS...  keep CLASS eager in a lazy image (KBOOL_IMAGE_LAZY=on, the default,
 #                           "Lazy classes in an image" below; its ancestors with it):
 #                           only inside a unit's load; recorded under that unit
 #                           (__KK_UNIT_EAGER), dropped with it. A CLASS of another
@@ -195,10 +195,10 @@
 #                           P in another order: four images) and P's files are
 #                           stamped. off: any such unit makes kk.image a plain
 #                           kk.uses. Another value: on, and a debug line.
-#   KBOOL_IMAGE_LAZY=on|off  off (the default): format v1, as before. on:
+#   KBOOL_IMAGE_LAZY=on|off  on (the default):
 #                           format v2, lazy classes (below); keyed — another
-#                           file than off's, so both stay valid side by side.
-#                           Another value: off, and a debug line.
+#                           file than off's (v1), so both stay valid side by side.
+#                           Another value: on, and a debug line.
 # A chained image holds only this call's delta: its units, and its changes to
 # slots that existed before — kkore's tables, P's kklass tables and
 # registries, scalars (element by element, an element removed too), a
@@ -328,7 +328,7 @@
 # writer's pid is gone. A writer's own temps go on every exit path (an EXIT
 # trap covers a load that ends the script under `set -e`); all of them under
 # umask 077, the load itself under the caller's.
-# Lazy classes in an image (KBOOL_IMAGE_LAZY=on, format v2; LAZY_PLAN stage
+# Lazy classes in an image (the default, KBOOL_IMAGE_LAZY=on, format v2; LAZY_PLAN stage
 # L1): a class this call built is registered at the start — its parent
 # scalar, a stub for every CLASS.* function but the CLASS.__static_* bodies,
 # kklass's _KKLASS_LAZY entry — and its variables and functions are one text

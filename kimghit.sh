@@ -210,14 +210,14 @@ kk._image_prep() {
         off) __kk_ip_v=off ;;
         *) kk._image_dbg "KBOOL_IMAGE_CHAIN=$KBOOL_IMAGE_CHAIN is not on|off; using on" ;;
     esac
-    # KBOOL_IMAGE_LAZY (LAZY_PLAN decision 4, stage L1): on — the image
-    # format v2 (lazy classes, kimage.sh "Lazy classes"; keyed: another file);
-    # off (the default until L2 and the CI bench) — v1, as before. Another
-    # value: the default, and a debug line
+    # KBOOL_IMAGE_LAZY (LAZY_PLAN decision 4, stage L1; the default is on since
+    # 2026-12-12, §7.5): on (the default) — the image format v2 (lazy classes,
+    # kimage.sh "Lazy classes"; keyed: another file); off — v1, as before.
+    # Another value: the default, and a debug line
     case ${KBOOL_IMAGE_LAZY-} in
-        ''|off) ;;
-        on) __kk_im_fv=v2 ;;
-        *) kk._image_dbg "KBOOL_IMAGE_LAZY=$KBOOL_IMAGE_LAZY is not on|off; using off" ;;
+        ''|on) __kk_im_fv=v2 ;;
+        off) ;;
+        *) kk._image_dbg "KBOOL_IMAGE_LAZY=$KBOOL_IMAGE_LAZY is not on|off; using on"; __kk_im_fv=v2 ;;
     esac
     kk._image_prior || return 1
     if [[ -n $__kk_im_pn ]]; then
@@ -997,7 +997,7 @@ kk._image__check() {
 }
 
 # kk._image__hdr — read the header of __kk_im_img (no eval): line 1 is
-# `# kbool image v1 N P V` (`v2` under KBOOL_IMAGE_LAZY=on: __kk_im_fv, the
+# `# kbool image v1 N P V` (`v2` unless KBOOL_IMAGE_LAZY=off: __kk_im_fv, the
 # format this start reads; the key tells the two apart as well, so a file of
 # the other format is never this start's) — N the byte length of the header lines after it
 # (the plain line first, then the lines that run), P the plain line's (its
