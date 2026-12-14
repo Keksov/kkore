@@ -224,6 +224,26 @@ or in a subshell of it, and for a usage error (no `--eager`, no CLASS, a CLASS t
 not a name), which also taints the unit. In a chained image it cannot make a class of the
 units loaded before eager (their image is written already).
 
+`kk.lazy --eager --own CLASS...` is the same hint for the unit's **own image** only: the
+image whose request names the unit (`kk.image UNIT`, and each unit of `kk.image A B`), not
+an image that loads the unit as a dependency of another request. A unit used both on its
+own and by other units keeps the classes its own callers always need eager without making
+the other images pay for them:
+
+```bash
+kk.unit fv.dlg
+kk.uses fv.app fv.dialogs
+kk.lazy --eager TApplication TDesktop TBackground   # every image that loads fv.dlg
+kk.lazy --eager --own TDlgApp TDialog TFrame TWindow # `kk.image fv.dlg` only, not fv.serve's
+```
+
+Recorded under the unit apart from the plain hints (`__KK_UNIT_EAGER_OWN`), dropped with
+it, the same errors. The request is the units the `kk.image` call names (a path by its file
+stem), never the units they load or the units loaded before it (a chained image's prior
+set: an `--own` name of one of their classes is ignored, as for `--eager`); the background
+writer runs the same call, so it sees the same request. A plain `kk.uses`, and any
+`kk.image` that falls back to one, only records it.
+
 ### `kk.image UNIT...` — load images
 
 `kk.image UNIT...` loads the same units as `kk.uses UNIT...` and returns the same rc. The
@@ -390,7 +410,11 @@ not all loaded (they came from a v2 image) is a plain `kk.uses`. A read of a laz
 table or static variable before any call of the class (`${TFoo_static_Count}`) finds
 nothing: name such a class in `kk.lazy --eager`. A settings hook that reads a class's
 tables makes the writer refuse the lazy image (its simulated start runs the hooks before
-any class is loaded) until the class is named there. The image folder keeps its name
+any class is loaded) until the class is named there. `kk.lazy --eager --own CLASS...`
+keeps a class eager in the unit's own image only (`kk.image UNIT`), not in the image of
+another unit that loads it; it is a speed hint only — a class that must be eager for
+correctness (a table or static read before any call) needs plain `--eager`, because
+another unit's image leaves an `--own` class lazy. The image folder keeps its name
 `…/image/v1` for both formats.
 
 **What an image holds.** Plain bash, sourced by the start and never parsed

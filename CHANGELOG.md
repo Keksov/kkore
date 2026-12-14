@@ -9,6 +9,25 @@ Commit hashes in parentheses point at the change for readers who want the diff.
 
 ## Unreleased
 
+### The own-image eager hint `kk.lazy --eager --own` (2026-12-14, LAZY_PLAN §7.9)
+
+`kk.lazy --eager --own CLASS...` (`kuse.sh`) keeps CLASS (with its
+ancestors) eager only in the unit's own lazy image: the image whose request
+names the unit (`kk.image UNIT`; each unit of `kk.image A B`), not one that
+loads the unit as a dependency. Recorded in a new registry table
+`__KK_UNIT_EAGER_OWN` (made by `kk._unit_tables`, dropped with the unit,
+held by the image like `__KK_UNIT_EAGER`: `__KK_IMG_REGA` / `__KK_IMG_REG`),
+the same checks and errors as `--eager` (the usage message now reads
+`kk.lazy --eager [--own] CLASS...`). The writer (`kimage.sh`
+`kk._img__lazy`) takes the eager seeds from every loaded unit's `--eager`
+hints plus the `--own` hints of the request's units — the stems of the files
+the request resolved to (`__kk_im_reqf`); the background writer runs the same
+call, the simulations decide nothing. An `--own` name of a class of the units
+loaded before (a chained image) is ignored, as for `--eager`. Without
+`--own` lines the images are byte for byte the same as before (fv.dlg v1 /
+v2, fv.serve, tstringlist, chained fv.dlg / fv.serve / thashset; nonce and
+write time aside). New test 034 (10 checks); 033's usage-message row updated.
+
 ### Smaller, quicker image bodies (2026-12-12, LAZY_PLAN L4a)
 
 The image writer (`kimage.sh`) writes the arrays of the eager part as

@@ -174,8 +174,8 @@
 declare -g __KK_IMG_SKIP=" _ __kk_ft BASHPID BASH_MONOSECONDS BASH_TRAPSIG BASH_ARGC BASH_ARGV BASH_ARGV0 BASH_COMMAND BASH_LINENO BASH_REMATCH BASH_SOURCE BASH_SUBSHELL EPOCHREALTIME EPOCHSECONDS FUNCNAME HISTCMD LINENO PIPESTATUS RANDOM SECONDS SRANDOM COLUMNS LINES RESULT "
 # the writer's kkore classes: held as element deltas (the base list) / never held
 declare -ga __KK_IMG_REGA=(__KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES
-    __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES __KK_UNIT_EAGER)
-declare -g __KK_IMG_REG=" __KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES __KK_UNIT_EAGER "
+    __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES __KK_UNIT_EAGER __KK_UNIT_EAGER_OWN)
+declare -g __KK_IMG_REG=" __KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_NAMESPACES __KK_UNIT_EAGER __KK_UNIT_EAGER_OWN "
 # (and kklass's verdict on $0, __KK_SITE_Z0 / __KK_SITE_Z0P — kk._class_site
 # makes it again for every other $0: an image written under `bash -c … A`
 # that held it made a chained writer under `bash -c … B` see the load
@@ -2913,7 +2913,9 @@ kk._img__fnt() {   # ARRAY
 #
 # A class is a candidate when this load built it (its ${C}_class_methods is
 # one of the new variables, kklass registered its source). It stays eager:
-#   - its unit (any unit loaded) names it in `kk.lazy --eager` (kuse.sh);
+#   - its unit (any unit loaded) names it in `kk.lazy --eager` (kuse.sh), or
+#     a unit of the request (a unit this kk.image call names: the stems of
+#     __kk_im_reqf — not a unit they load) in `kk.lazy --eager --own`;
 #   - it has a live instance (kklass kk._live_instance), or a variable of it
 #     is readonly, exported or a nameref, or an associative key of it is not
 #     plain (__KK_IMG_PLAIN: the one-statement text form takes plain keys);
@@ -2940,7 +2942,10 @@ kk._img__fnt() {   # ARRAY
 # ancestors, or whose variables or functions the base list names, as
 # `l<US>CLASS<US><US>=<US>` entries: a start loads them (if lazy) before it
 # checks the base (kimghit.sh kk._image__fits). `kk.lazy --eager` cannot
-# make a class of the units loaded before eager (their image is written).
+# make a class of the units loaded before eager (their image is written),
+# nor can `--own` (the request is this call's units; a name of P's class is
+# ignored; an eager class of the request over P's class gets its `l` entries
+# as above, whichever hint made it eager).
 kk._img__lazy() {
     [[ ${LC_ALL[@]@a} == *r* ]] || local LC_ALL=C
     local - IFS=$'\n' __kk_iml_x __kk_iml_c __kk_iml_y __kk_iml_k __kk_iml_t __kk_iml_q __kk_iml_at __kk_iml_cr __kk_iml_p="" \
@@ -3033,6 +3038,21 @@ kk._img__lazy() {
             [[ -z ${__kk_iml_cand[$__kk_iml_c]-} ]] || __kk_iml_eg[$__kk_iml_c]=1
         done
     done
+    # and the request's own (kk.lazy --eager --own, LAZY_PLAN §7.9 (c)): the
+    # units this kk.image call names, by the stem of the file each resolved to
+    # (kimghit.sh kk._image_prep, __kk_im_reqf; a unit's name is its stem)
+    if (( ${#__KK_UNIT_EAGER_OWN[@]} )); then
+        for __kk_iml_y in "${__kk_im_reqf[@]}"; do
+            __kk_iml_y=${__kk_iml_y##*[/\\]}
+            __kk_iml_y=${__kk_iml_y%.sh}
+            [[ -n $__kk_iml_y ]] || continue
+            __kk_iml_x=${__KK_UNIT_EAGER_OWN[$__kk_iml_y]-}
+            __kk_iml_x=${__kk_iml_x// /$'\n'}
+            for __kk_iml_c in $__kk_iml_x; do
+                [[ -z ${__kk_iml_cand[$__kk_iml_c]-} ]] || __kk_iml_eg[$__kk_iml_c]=1
+            done
+        done
+    fi
     for __kk_iml_c in "${!__kk_iml_cand[@]}"; do
         [[ -n ${__kk_iml_ss[$__kk_iml_c]-} ]] || __kk_iml_eg[$__kk_iml_c]=1
     done

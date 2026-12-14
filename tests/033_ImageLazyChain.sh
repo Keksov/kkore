@@ -36,7 +36,7 @@ uf_run "$ON"'; VERBOSE_KKLASS=debug kk.image lze 2>"$FX/e.txt"; '"$DBG"' < "$FX/
 uf_check "kk.lazy --eager TE2: TE2 and its ancestor TE1 eager, TE3 lazy; the directive is kept in the unit registry" $?
 
 uf_run "$H"'; kk.lazy --eager TX; echo "rc=$?"; kk.uses lzbad; echo "rc=$? ${LZBAD_V-unset}"'
-[[ $UF_OUT == *"kk.lazy --eager TX: not inside a unit's load"*$'\n'"rc=2"$'\n'*"kk.lazy: usage 'kk.lazy --eager CLASS...' (in unit 'lzbad')"*$'\n'"rc="[1-9]*" unset" ]]
+[[ $UF_OUT == *"kk.lazy --eager TX: not inside a unit's load"*$'\n'"rc=2"$'\n'*"kk.lazy: usage 'kk.lazy --eager [--own] CLASS...' (in unit 'lzbad')"*$'\n'"rc="[1-9]*" unset" ]]
 uf_check "kk.lazy outside a unit's load: rc 2 and a message; a usage error inside one: rc 2, the unit fails" $?
 if_unit "$FX" lzbad2 <<'EOF'
 kk.lazy --eager 'T X' || return

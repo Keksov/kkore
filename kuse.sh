@@ -77,6 +77,11 @@
 #                           ignored. rc 0; rc 2, printed: outside a unit's load or in
 #                           a subshell of it; the unit tainted: no --eager, no CLASS,
 #                           a CLASS that is not a name.
+#   kk.lazy --eager --own CLASS...  the same, but only in the unit's own image: the
+#                           one whose request names the unit (`kk.image UNIT`), not
+#                           an image that loads the unit as a dependency
+#                           (__KK_UNIT_EAGER_OWN, dropped with the unit; the
+#                           request rule in "Lazy classes in an image" below).
 #   kk.localeDefault        export LC_CTYPE=C.UTF-8 when none of LC_ALL, LC_CTYPE,
 #                           LANG is set non-empty; else nothing. rc 0.
 #   kk.image [--optional] UNIT...  a load image (kklass/docs/dev/archive/IMAGE_PLAN.md):
@@ -357,6 +362,18 @@
 # hooks before the loads) — name such a class in `kk.lazy --eager`, which
 # cannot make a class of P eager (P's image is written). The folder keeps
 # its name (…/image/v1) for both formats.
+# `kk.lazy --eager --own CLASS...` (LAZY_PLAN §7.9, option (c)) is a hint that
+# holds only in the unit's own image: the writer's eager seeds are every
+# loaded unit's `--eager` hints plus the `--own` hints of the REQUEST's units
+# — the units the kk.image call names (each of `kk.image A B`; an --optional
+# request whose unit is missing writes no image), by the stem of the file
+# the request resolved to; not the units they load, not the units loaded before (P). Then the ancestor
+# rule as for `--eager`; an `--own` name that is a class of P, or no class of
+# this image, is ignored, as for `--eager` (a chained `l` entry still loads
+# P's ancestors of an eager class of the image). The background writer runs
+# kk.image with the same arguments (the same request); the simulations apply
+# the written image and decide nothing. A plain kk.uses (no image, or any
+# fallback of kk.image to one) only records the hint.
 # The config file format and the lookup chain (KBOOL_CONFIG -> project -> user ->
 # system -> built-in) are described at the "Configuration" section below.
 #
@@ -452,6 +469,8 @@
 #   __KK_SETTINGS_VARS VAR -> the units that listed VAR in kk.settings, each `UNIT<US>`
 #                      (first lister first, no repeats); a drop of UNIT removes it, an
 #                      emptied VAR loses its key.
+#   __KK_UNIT_EAGER    name -> the classes of `kk.lazy --eager` (space-separated, no repeats)
+#   __KK_UNIT_EAGER_OWN name -> the classes of `kk.lazy --eager --own` (the same form)
 #   __KK_SETTINGS_RUN  while kk.settings runs a hook: `B<US>UNIT<US>FN`, B = the
 #                      bottom-relative index of that kk.settings frame in FUNCNAME; ''
 #                      otherwise. Counts only while that frame is still on the stack
@@ -466,7 +485,7 @@ kk._unit_tables() {
     for __kk_t in __KK_UNITS __KK_UNIT_SRC __KK_UNIT_BOT __KK_UNIT_DONE __KK_UNIT_FAIL \
                   __KK_UNIT_SYS __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_CAND __KK_UNIT_IDX \
                   __KK_UNIT_RES __KK_UNIT_HIT __KK_DEFINES __KK_CFG __KK_CFG_LV __KK_NAMESPACES __KK_FILE_PWD \
-                  __KK_SETTINGS_VARS __KK_UNIT_PID __KK_UNIT_EAGER; do
+                  __KK_SETTINGS_VARS __KK_UNIT_PID __KK_UNIT_EAGER __KK_UNIT_EAGER_OWN; do
         # keep an ASSIGNED assoc; replace anything else (unset, declared-but-
         # unassigned — whose `${R[@]@a}` reads "A" —, a scalar, an indexed array)
         if [[ ${!__kk_t@a} != *A* ]]; then
@@ -791,7 +810,8 @@ kk._unit_drop() {
         done
     fi
     unset '__KK_UNITS[$1]' '__KK_UNIT_SRC[$1]' '__KK_UNIT_BOT[$1]' '__KK_UNIT_DONE[$1]' \
-          '__KK_UNIT_FAIL[$1]' '__KK_UNIT_CLASSES[$1]' '__KK_UNIT_PID[$1]' '__KK_UNIT_EAGER[$1]'
+          '__KK_UNIT_FAIL[$1]' '__KK_UNIT_CLASSES[$1]' '__KK_UNIT_PID[$1]' '__KK_UNIT_EAGER[$1]' \
+          '__KK_UNIT_EAGER_OWN[$1]'
     kk._unit_order_del "$1"
     if (( ${#__KK_UNIT_SETTINGS[@]} )); then kk._settings_drop "$1"; fi
 }
@@ -805,7 +825,7 @@ kk._unit_reset() {
           __KK_UNIT_CLASSES __KK_UNIT_FILES __KK_UNIT_CAND __KK_UNIT_IDX __KK_UNIT_RES \
           __KK_UNIT_HIT __KK_DEFINES __KK_UNIT_PROJPATH __KK_UNIT_SYSPATH __KK_UNIT_IDX_OK \
           __KK_LOADED __KK_CFG __KK_CFG_LV __KK_NAMESPACES __KK_FILE_PWD __KK_PROJECT __KK_UNIT_USED __KK_CFG_VKW \
-          __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_UNIT_PID __KK_SETTINGS_RUN __KK_UNIT_EAGER
+          __KK_UNIT_ORDER __KK_UNIT_SETTINGS __KK_SETTINGS_VARS __KK_UNIT_PID __KK_SETTINGS_RUN __KK_UNIT_EAGER __KK_UNIT_EAGER_OWN
     kk._unit_tables
 }
 
@@ -1101,18 +1121,19 @@ kk._settings_drop() {
     return 0
 }
 
-# kk.lazy --eager CLASS... — see the header ("Lazy classes in an image").
-# Records the classes under the unit being loaded (__KK_UNIT_EAGER[UNIT] =
-# the names, space-separated, no repeats). Fork-free; the caller's RESULT is
-# not touched. rc 0; rc 2 printed: kbool.sh not loaded, outside a unit's
-# load or in a subshell of it, a usage error (no --eager, no CLASS, a CLASS
-# that is not a name: the unit tainted, as kk.settings' usage errors).
+# kk.lazy --eager [--own] CLASS... — see the header ("Lazy classes in an
+# image"). Records the classes under the unit being loaded
+# (__KK_UNIT_EAGER[UNIT], with --own __KK_UNIT_EAGER_OWN[UNIT] = the names,
+# space-separated, no repeats). Fork-free; the caller's RESULT is not
+# touched. rc 0; rc 2 printed: kbool.sh not loaded, outside a unit's load or
+# in a subshell of it, a usage error (no --eager, no CLASS, a CLASS that is
+# not a name: the unit tainted, as kk.settings' usage errors).
 kk.lazy() {
     if [[ ${__KK_LOADED[@]@a} != A ]]; then
         printf 'kbool: error: kk.lazy %s: kbool.sh is not loaded\n' "$*" >&2
         return 2
     fi
-    local __kk_u="" __kk_c __kk_l __kk_nc=0
+    local __kk_u="" __kk_c __kk_l __kk_nc=0 __kk_o="" __kk_i=2
     if ! kk._unit_loading __kk_u; then
         kk._unit_err "kk.lazy $*: not inside a unit's load (call it in the unit file)"
         return 2
@@ -1121,24 +1142,25 @@ kk.lazy() {
         kk._unit_err "kk.lazy $*: called in a subshell of the load of unit '$__kk_u' (\$( ), a pipe, ( )): nothing would be recorded"
         return 2
     fi
-    if [[ ${1-} != --eager || $# -lt 2 ]]; then
-        kk._unit_err "kk.lazy: usage 'kk.lazy --eager CLASS...' (in unit '$__kk_u')"
+    if [[ ${2-} == --own ]]; then __kk_o=" --own" __kk_i=3; fi
+    if [[ ${1-} != --eager || $# -lt $__kk_i ]]; then
+        kk._unit_err "kk.lazy: usage 'kk.lazy --eager [--own] CLASS...' (in unit '$__kk_u')"
         kk._unit_taint 2
         return 2
     fi
-    for __kk_c in "${@:2}"; do
+    for __kk_c in "${@:__kk_i}"; do
         if ! kk._is_ident "$__kk_c"; then
-            kk._unit_err "kk.lazy --eager: '$__kk_c' is not a class name (letters, digits, _; in unit '$__kk_u')"
+            kk._unit_err "kk.lazy --eager$__kk_o: '$__kk_c' is not a class name (letters, digits, _; in unit '$__kk_u')"
             kk._unit_taint 2
             return 2
         fi
     done
     if [[ $BASHOPTS == *nocasematch* ]]; then __kk_nc=1; shopt -u nocasematch; fi
-    __kk_l=${__KK_UNIT_EAGER[$__kk_u]-}
-    for __kk_c in "${@:2}"; do
+    if [[ -n $__kk_o ]]; then __kk_l=${__KK_UNIT_EAGER_OWN[$__kk_u]-}; else __kk_l=${__KK_UNIT_EAGER[$__kk_u]-}; fi
+    for __kk_c in "${@:__kk_i}"; do
         [[ " $__kk_l " == *" $__kk_c "* ]] || __kk_l+=${__kk_l:+ }$__kk_c
     done
-    __KK_UNIT_EAGER[$__kk_u]=$__kk_l
+    if [[ -n $__kk_o ]]; then __KK_UNIT_EAGER_OWN[$__kk_u]=$__kk_l; else __KK_UNIT_EAGER[$__kk_u]=$__kk_l; fi
     if (( __kk_nc )); then shopt -s nocasematch; fi
     return 0
 }
