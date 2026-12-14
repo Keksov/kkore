@@ -7,167 +7,118 @@ tool resolver `ktool`. This file groups the
 whole history by phase, newest first. The reference is [README.md](README.md).
 Commit hashes in parentheses point at the change for readers who want the diff.
 
-## Unreleased
+## 0.2.0 — 2026-12-14
 
-### The own-image eager hint `kk.lazy --eager --own` (2026-12-14, LAZY_PLAN §7.9)
+kkore 0.2.0 adds load images. `kk.image UNIT...` loads the same units as
+`kk.uses`, saves what the load did, and starts the next run of the script from
+that saved state: for `fv.dlg` and its dependencies in about a fifth of the time
+of a normal load. Units put their environment-dependent load code into settings
+hooks (`kk.settings`), which an image start runs again. By default an image
+builds each class at its first use, not at the start.
 
-`kk.lazy --eager --own CLASS...` (`kuse.sh`) keeps CLASS (with its
-ancestors) eager only in the unit's own lazy image: the image whose request
-names the unit (`kk.image UNIT`; each unit of `kk.image A B`), not one that
-loads the unit as a dependency. Recorded in a new registry table
-`__KK_UNIT_EAGER_OWN` (made by `kk._unit_tables`, dropped with the unit,
-held by the image like `__KK_UNIT_EAGER`: `__KK_IMG_REGA` / `__KK_IMG_REG`),
-the same checks and errors as `--eager` (the usage message now reads
-`kk.lazy --eager [--own] CLASS...`). The writer (`kimage.sh`
-`kk._img__lazy`) takes the eager seeds from every loaded unit's `--eager`
-hints plus the `--own` hints of the request's units — the stems of the files
-the request resolved to (`__kk_im_reqf`); the background writer runs the same
-call, the simulations decide nothing. An `--own` name of a class of the units
-loaded before (a chained image) is ignored, as for `--eager`. Without
-`--own` lines the images are byte for byte the same as before (fv.dlg v1 /
-v2, fv.serve, tstringlist, chained fv.dlg / fv.serve / thashset; nonce and
-write time aside). New test 034 (10 checks); 033's usage-message row updated.
+### Changes you may notice
 
-### Smaller, quicker image bodies (2026-12-12, LAZY_PLAN L4a)
+* **Nothing changes for a script that uses `kk.uses`.** Images are used only
+  where a script calls `kk.image` (kbool's `bin/fvdlg` and `bin/fvserve` do).
+* **Images are lazy by default** (format v2): a start through an image builds a
+  class at its first use. A script that reads a class's tables or static
+  variables before any call of the class finds nothing there; name such a class
+  in its unit with `kk.lazy --eager CLASS`, or set `KBOOL_IMAGE_LAZY=off` for
+  format v1, where every class is built at the start.
+* **Images are written once again after an upgrade.** The kbool version
+  (`KBOOL_VERSION`, set by `kbool.sh`) is part of an image's key, so the first
+  start of each script after an upgrade is a normal load that writes a new image.
+  Old images are pruned after 30 days.
+* **`kk.image` under a readonly `LC_ALL`** that is not `C` or `POSIX` is a plain
+  `kk.uses`, without any message: no image is read or written.
+* `ktool`'s version probe no longer prints `LC_ALL: readonly variable` when the
+  caller made `LC_ALL` readonly.
 
-The image writer (`kimage.sh`) writes the arrays of the eager part as
-`declare -g<a|A> X=()` followed by one compound assignment `X=([k]=v …)`
-instead of one `X[k]=v` line per element (`kk._img__vals`; "B" of LAZY_PLAN
-§7.6). An element whose value holds a CR (Git-bash and MSYS2 drop a CR inside
-a compound assignment) and an associative key with a control byte keep their
-element line (the elements after it follow as `X+=(…)`, so the order is the
-table's); keys that are not plain keep the loop form. Like the element lines,
-`X=(…)` assigns through the caller's scope: safe because a start refuses an
-image whose names a caller can see (`kk._image__clash`), checked by a new
-032 row (a caller's `local -A` of an eager table: a plain `kk.uses`, the local
-untouched). A lazy class's text (format v2) now declares the variables of
-one attribute set in one `declare -g` statement (the "ga" form of kklass's text
-contract). The loaded state is the same as before, `declare -p` and
-`declare -f` text for text (fv.dlg v1 and v2, every lazy class loaded, Git-bash
-and Cygwin). fv.dlg's v1 image is 14% smaller (1.89 → 1.62 MB), the v2 image
-5% (1.69 → 1.60 MB); its source takes 5-8% less for v1, 2-5% for v2 (laptop).
-No format string or key row changed: a start sources the body and never parses
-it, and an image of the old writer is stale anyway (`kimage.sh` is a checked
-file). kkore 032's damaged-text row now expects the loader's executed-mark
-message (the in-text check moved to `kk._lazy_reg`).
+### Load images: `kk.image` (2026-11-24 .. 2026-11-27)
 
-### Lazy images are the default (2026-12-12, LAZY_PLAN option D, decision 4)
+* **`kk.image [--optional] UNIT...`** loads the same units as `kk.uses UNIT...`
+  and returns the same rc. The first start loads normally and writes an image;
+  a later start sources the image and runs the units' settings hooks. Any doubt
+  means a normal load. A script changes one line (`kk.image fv.dlg` instead of
+  `kk.uses fv.dlg`). Reference:
+  [README, kk.image](README.md#kkimage-unit--load-images).
+* **`--background`:** a miss does not wait for the image to be written. The
+  units load normally, and a short-lived detached bash writes the image (a few
+  seconds, at most 120 s). It holds none of the script's descriptors and does not
+  touch `$!` or the job table. `KBOOL_IMAGE=off` turns images off.
+* **`--rebuild`**, **`--forget`** and **`--path`** write a new image, remove a
+  request's images, and print the image path a start would use.
+* **Settings:** `KBOOL_IMAGE=off`, `KBOOL_IMAGE_DIR` (default under
+  `$XDG_CACHE_HOME` or `~/.cache`, `%LOCALAPPDATA%` on the Windows runtimes),
+  `KBOOL_IMAGE_CHECK=stat|dates|hash` (how a changed file is noticed: `stat` on
+  Linux, macOS and BSD, `dates` on Git-bash, MSYS2 and Cygwin),
+  `KBOOL_IMAGE_CHAIN=on|off`, `KBOOL_IMAGE_LAZY=on|off`; `VERBOSE_KKLASS=debug`
+  prints one line per decision.
+* **Safety:** an image is checked against every file of the load on each start
+  and is used only from folders and files the user owns (others are refused,
+  with one WARNING per process). A damaged image is undone and the units load
+  normally. A load that cannot be replayed exactly (it changes traps, options,
+  exports or variables the script set before, or leaves a descriptor open) gets
+  no image, and a hold stops retries for an hour.
+* **Units loaded before** (`kk.uses tstringlist; kk.image fv.dlg`): the image
+  holds only what the new load changed and checks on each start that the
+  earlier state is still what it was.
+* **Cost** (GitHub's Linux runners, `fv.dlg` with its dependencies): a start
+  through an image takes 0.13–0.15 s instead of about 0.6 s. The first start,
+  which writes the image, takes 4–5 s; with `--background` it takes what a
+  normal load takes (a1b7d42, c4d6f77, 8df4352, ce85356).
 
-`KBOOL_IMAGE_LAZY` now defaults to **on**: `kk.image` writes and starts
-format v2 (lazy classes) unless `KBOOL_IMAGE_LAZY=off`, which keeps the v1
-images byte for byte as before (the two stay keyed apart, so both kinds of
-file stay valid side by side). Another value means `on`, plus the debug line
-`KBOOL_IMAGE_LAZY=X is not on|off; using on`. The switch is in
-`kk._image_prep` (`kimghit.sh`); the rest is docs. The CI bench (LAZY_PLAN
-§7.5) decided it: a `fvdlg --msgbox` start through the v2 image takes about
-0.89-0.94 of the v1 time, an `fvserve` hello start about 0.80, and no row
-is slower. The earlier entry below says "off (the default)": that was the
-state until this change.
+### Settings hooks: `kk.settings` and `kk.localeDefault` (2026-11-24)
 
-### Lazy classes in an image (2026-12-11, LAZY_PLAN option D, stage L1)
+* **`kk.settings FN [VAR...]`**, called during a unit's load, runs FN at once and
+  records it with the variables it sets. FN holds the load-time code whose
+  result can differ between two starts: reads of the environment, a caller's
+  preset (`: "${X:=default}"`), the locale, probes. An image start runs the
+  hooks again, so these values are fresh on every start. Reference:
+  [README, settings hooks](README.md#kksettings-fn-var-and-kklocaledefault--settings-hooks).
+* **`kk.localeDefault`** exports `LC_CTYPE=C.UTF-8` when none of `LC_ALL`,
+  `LC_CTYPE` and `LANG` is set.
+* kklass and every kcl unit have their hooks; a unit of your own needs
+  them only to be loaded through an image.
 
-`KBOOL_IMAGE_LAZY=on` makes `kk.image` write and start **format v2**: the
-classes the load built are not created at the start, only registered with
-kklass (L0): the parent scalar, a stub per `CLASS.*` function, the
-`_KKLASS_LAZY` entry; each class's variables and functions are one text
-(`__kk_lz_CLASS`) evaluated at its first use. Off (the default) writes and
-starts v1 byte for byte as before; v1 and v2 are keyed apart (`kbool image
-v2` in the key), so both images stay valid side by side.
+### Lazy classes in images (2026-12-11 .. 2026-12-14)
 
-* **The writer** (`kimage.sh`, `kk._img__lazy`): a class is lazy unless it
-  has a live instance, a readonly / exported / nameref variable or an
-  associative key that is not plain, a redefined function (chained), no
-  `CLASS.*` function, an eager descendant, or a unit names it in the new
-  verb **`kk.lazy --eager CLASS...`** (`kuse.sh`, recorded in
-  `__KK_UNIT_EAGER`, dropped with the unit). Only kklass's own tables of a
-  class (kklass `kk._lazy_classvar`) ride in its text; a unit's other
-  `CLASS_*` variables stay eager. A class whose text breaks a rule (a
-  loader call inside, a stub not defined, a raw CR where the parser drops
-  CRs) or that kklass will not register stays eager, with a debug line. The
-  simulated starts run the settings hooks with the classes still lazy, check
-  that every live instance's class is built, then load every lazy class
-  before the compare (equality with a plain load, the registry and texts
-  aside). A chained writer loads P's lazy classes first.
-* **The start** (`kimghit.sh`): a new base entry kind `l` loads a lazy
-  class of P (and its ancestors) before the base check, when an eager class
-  of the image sits on it or a live instance the image holds belongs to it
-  (instance methods have no stub); the clash check also covers the stub names (one
-  more `declare -F` in the group); off over P with lazy classes not all
-  loaded is a plain `kk.uses` (inside the chained branch: no cost
-  unchained). The undo drops the lazy classes without loading them.
-* **Pruning** and the image path read both formats.
-* Tests 032 (lazy start equals a plain load: tables, first `new`, statics,
-  subshell, `set -eu`, a readonly `LC_ALL`, nocasematch, damaged texts, undo
-  without loads, the registration) and 033 (`kk.lazy --eager`, chains v2 over
-  v2, `l` entries, clashes, switching formats, a v1 file under the v2 path,
-  off over lazy P, pruning; an instance of P's lazy class, unit variables
-  named after a class, a hook reading a class table, the text rules).
+* **Format v2**, the default since 2026-12-12: a start through the image does
+  not build the classes; each gets a stub per `CLASS.*` function and is built
+  from its saved text at its first use. A class stays eager (built at the start)
+  when it has a live instance or something a stub cannot cover. The CI bench: a
+  `fvdlg --msgbox` start takes 0.89–0.94 of the v1 time, an `fvserve` start about
+  0.80, and no row is slower. v1 and v2 images are keyed apart, so both stay
+  valid side by side.
+* **`kk.lazy --eager CLASS...`**, in a unit file, keeps a class (with its
+  ancestors) eager in every image that loads the unit.
+  **`kk.lazy --eager --own CLASS...`** does that only in the unit's own image
+  (`kk.image UNIT`), not in the image of another unit that loads it. Reference:
+  [README, kk.lazy](README.md#kklazy---eager-class--keep-a-class-eager-in-a-lazy-image).
+* Images are smaller and quicker to source since 2026-12-12: arrays are written
+  as one compound assignment. `fv.dlg`'s v1 image is 14% smaller (1.89 → 1.62
+  MB), its v2 image 5% (1.69 → 1.60 MB) (83dc6c0, 2a21154, 07c8d14, 7b19072).
 
-### A class built after an image start keeps its file's site (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
+### A readonly `LC_ALL` (2026-12-10)
 
-After an image start kklass's functions are defined by the image file, so
-kklass's `kk._class_site` recorded positions in that image for a class built
-plainly afterwards; a fresh process's load of the same units does not, and a
-chained writer on top failed ("the simulated image start differs:
-V:_KKLASS_CLASS_SITE[…]"). `kk._image__apply` records the image files it
-sourced in `__KK_IMG_LOADED` (no image state: `__KK_IMG_*`), and kklass skips
-their frames as it skips its own files. Test: kkore 028 "a class built after a
-start keeps the site of its file".
+kkore switches to the C locale in a few places. Under `readonly LC_ALL=…` each of
+them printed `LC_ALL: readonly variable`, and under `set -e` an `LC_ALL=C`
+prefix ended the shell even inside `{ …; } 2>/dev/null`. kkore no longer assigns
+`LC_ALL` when it is readonly (47742b5):
 
-### kklass's site cache is no image state (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
+* `kk.image` and its writer: see "Changes you may notice". A readonly `C` or
+  `POSIX` still uses and writes images.
+* The image stamp and `ktool`'s version probe give the same output without the
+  message.
+* Under `set -u` with `LC_ALL` unset (also `declare -r LC_ALL` without a value)
+  nothing exits.
+* Test 030 checks every `read` and every `LC_ALL` assignment in kkore,
+  `kbool.sh` and `bin/*`; test 031 covers the readonly cases.
 
-kklass's `__KK_SITE_Z0` / `__KK_SITE_Z0P` (its verdict on `$0`, made again
-for every other `$0`) sit in kkore's `__KK_*` namespace, which the image
-writer treats as kkore's own tables: an image written under `bash -c … A`
-held A's verdict, and a chained writer under `bash -c … B` saw the class
-build change it — "the load changed a kkore table other than the unit
-registry" and a one-hour hold. Both names are in `__KK_IMG_NEVER` now (never
-in an image, never compared; the fresh-process simulation skips them), rather
-than moved under `_KKLASS_*`: there they would be a kklass table that images
-carry and chained base checks compare, and another `$0` would make every
-chained start a miss. Test: kkore 028 "kklass's site cache is no image state".
+### Documentation (2026-11-09)
 
-### RESULT after an image start (2026-12-11, LAZY_PLAN L1 critic, pre-existing)
-
-No image holds `RESULT` (it is in `__KK_IMG_SKIP`), so an image start left it
-unset where a plain load leaves it set (kklass's builders write it). kklass's
-`kk._invoke` reads `$RESULT`, so the first method call of a `set -u` script
-after a start ended the script. `kk._image__apply` now sets an unset `RESULT`
-to `""`. Test: kkore 022 "RESULT after a start".
-
-### A readonly `LC_ALL` (2026-12-10, core read audit R2-C)
-
-kkore switches to the C locale in a few places with `local LC_ALL=C` or an
-`LC_ALL=C cmd` prefix. Under `readonly LC_ALL=…` each of them printed
-`LC_ALL: readonly variable` (the image start on every start; a group's
-`2>/dev/null` does not catch it, and under `set -e` a prefix ends the shell
-even inside `if` or before `|| :`), and the image header, counted in bytes,
-was misread when it held a non-ASCII path. kkore now branches on the guard
-and uses no `LC_ALL` prefix under a readonly `LC_ALL`:
-
-* **`kk.image` start**: under a readonly `LC_ALL` that is not `C` / `POSIX` the
-  start is a quiet normal load (no image used, no writer, no hold; under
-  `VERBOSE_KKLASS=debug` a line says `LC_ALL is readonly: the header is
-  byte-counted`); with no image yet it is a plain `kk.uses` too (the writer is
-  not loaded; `--background` starts no child), and the debug line says `no
-  image … yet; LC_ALL is readonly`. Under a readonly `C` / `POSIX` it hits and
-  writes as before. Nothing is printed, and a `set -e` shell goes on. The hit
-  path pays one `[[ ]]` test.
-* **The image writer** (`kk.image --rebuild`) refuses under such a readonly
-  `LC_ALL` (`no image written: LC_ALL is readonly (…)` in the debug output; no
-  image, no hold — the key does not see readonly, a hold would also stop a
-  later start without it). Under a readonly `C` / `POSIX` it writes, silently.
-* **The stamp** (`stat` / `hash` modes) and **`ktool`'s banner probe** no
-  longer print the message; their output is the same. Under a readonly
-  `LC_ALL` the tool runs as `$(export LC_ALL; exec tool …)`. Outside it the
-  stamp takes one fork, not two (the old `$(… 2>/dev/null)` form could not
-  exec the tool directly).
-* Under `set -u` with `LC_ALL` unset, plain or an unset readonly
-  (`declare -r LC_ALL`), nothing exits: the guard is `${LC_ALL[@]@a}`.
-* A **rejected** `LC_ALL` set in the script stays a documented limit
-  ([README §6](README.md#6-limitations)).
-* Tests: `030_ReadLocale.sh` (a static check of every `read` and every
-  `LC_ALL` assignment in kkore, `kbool.sh` and `bin/*`), `031_LocaleHazards.sh`.
+* README, `kk.unit`: a dotted unit name (`fv.dlg`) declares no function
+  namespace (093c70b).
 
 ## 0.1.1 — 2026-11-08
 
