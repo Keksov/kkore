@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ImageLazy — lazy classes in a load image (kklass/docs/dev/LAZY_PLAN.md stage
+# ImageLazy — lazy classes in a load image (kklass/docs/dev/archive/LAZY_PLAN.md stage
 # L1): KBOOL_IMAGE_LAZY off keeps format v1 and its image; on (the default since
 # 2026-12-12; unset, and an invalid value, which adds a debug line) writes
 # format v2 (another key: another

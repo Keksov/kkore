@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ImageLazyOwn — the own-image eager hint `kk.lazy --eager --own CLASS...`
-# (kklass/docs/dev/LAZY_PLAN.md §7.9, option (c)): it holds only in the image
+# (kklass/docs/dev/archive/LAZY_PLAN.md §7.9, option (c)): it holds only in the image
 # whose request names the unit (`kk.image UNIT`; each unit of `kk.image A B`),
 # not in an image that loads the unit as a dependency; the ancestor rule as
 # for `--eager`; its errors (a usage error taints the unit; outside a load and
