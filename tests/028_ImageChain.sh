@@ -656,12 +656,25 @@ a=${A##*age }; b=${B##*age }
    && $b == [0-9]* && $b != *[!0-9]* && b -lt 60 ]]
 uf_check "not worth it: a near miss (60 of 100 ms) is held 10 minutes, a clear miss (40 of 100) an hour [K2]" $?
 noholds
-uf_run "$H"'; kk.uses pb; __KK_IMG_MINLOAD= kk.image --rebuild pc 2>"$FX/e.txt"; fl "no image written"; ls "$FX/img" | grep -c "^pc-.*\.hold$"'
-[[ $UF_OUT == "kbool: image: no image written: not worth an image: the normal load took "*" ms, a start of the image would cost about "*" ms here (the simulated start "*" ms + the steps before the writer "*" ms): under 1.5 times that"*$'\n'"1" ]]
+# G4 compares two live measurements: a load of 0-1 ms against a start of ~20
+# ms (x 1.5). A stall of the runner inside the load's few ms (macOS and
+# FreeBSD CI rows since 2026-12-14) makes it look worth an image; noise only
+# ever lengthens the load, so one "not worth" in up to 3 tries proves the
+# rule (each try's outcome is kept for a failure)
+g4try() {   # g4try PRE UNIT WANT -> rc 0 on the first try that matches WANT
+    local i t=""
+    for (( i = 1; i <= 3; i++ )); do
+        noholds
+        uf_run "$H"'; '"$1"'__KK_IMG_MINLOAD= kk.image --rebuild '"$2"' 2>"$FX/e.txt"; fl "no image written"; fl "wrote"; ls "$FX/img" | grep -c "^'"$2"'-.*\.hold$"'
+        [[ $UF_OUT == $3 ]] && return 0
+        t+=" try $i: [${UF_OUT//$'\n'/ | }]"
+    done
+    UF_OUT=$t
+    return 1
+}
+g4try 'kk.uses pb; ' pc 'kbool: image: no image written: not worth an image: the normal load took * ms, a start of the image would cost about * ms here (the simulated start * ms + the steps before the writer * ms): under 1.5 times that*'$'\n''1'
 uf_check "without the seam (chained): pc's few-ms load against its measured start — not worth an image, a hold [G4]" $?
-noholds
-uf_run "$H"'; __KK_IMG_MINLOAD= kk.image --rebuild pq 2>"$FX/e.txt"; fl "no image written"; ls "$FX/img" | grep -c "^pq-.*\.hold$"'
-[[ $UF_OUT == "kbool: image: no image written: not worth an image: the normal load took "*" ms, a start of the image would cost about "*" ms here (the steps before the writer "*" ms): under 1.5 times that"*$'\n'"1" ]]
+g4try '' pq 'kbool: image: no image written: not worth an image: the normal load took * ms, a start of the image would cost about * ms here (the steps before the writer * ms): under 1.5 times that*'$'\n''1'
 uf_check "without the seam (unchained): pq's load against the steps before the writer — not worth an image, a hold [G4]" $?
 for f in "$FX"/img/pq-*.hold; do [[ -e $f ]] && rm -f "$f"; done
 noholds
