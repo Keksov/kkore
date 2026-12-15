@@ -182,7 +182,10 @@ timed_run() {
 # ---------------------------------------------------------------------------
 kt_test_section "029: a miss: the plain load now, the writer, then a hit"
 
-uf_run "$H; $FL"'; __KK_IMG_BGSYNC=1 __KK_IMG_BGERR=$FX/w.err; kk.image --background ia 2>"$FX/e.txt"; echo "rc=$? ${__KK_UNIT_PID[ia]+normal} $(declare -F ia.f) jobs=[$(jobs -p)] bang=[$!]"; fl "background writer"'
+# (the limit lifted to 600 s: the writer runs under `nice -n 10`, on Windows
+# BELOW_NORMAL, and a busy Cygwin runner once starved it past 120 s — TERM,
+# no image; CI 49482850879)
+uf_run "$H; $FL"'; __KK_IMG_BGSYNC=1 __KK_IMG_BGLIMIT=600 __KK_IMG_BGERR=$FX/w.err; kk.image --background ia 2>"$FX/e.txt"; echo "rc=$? ${__KK_UNIT_PID[ia]+normal} $(declare -F ia.f) jobs=[$(jobs -p)] bang=[$!]"; fl "background writer"'
 for f in "$IMGD"/ia-*.img; do IMG=$f; done
 [[ $UF_OUT == "rc=0 normal ia.f jobs=[] bang=[]"$'\n'"kbool: image: no image $IMGD/ia-"*".img yet: a normal load (kk.uses ia), then a background writer ($IMGD/ia-"*".bg)" \
    && -f ${IMG-} ]]
