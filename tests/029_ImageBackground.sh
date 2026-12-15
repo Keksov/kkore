@@ -126,6 +126,21 @@ bg_kill() {
     if [[ -n $2 && $2 != *[!0-9]* && $2 != 0 && $2 != "$TEST_PG" ]]; then kill "-$3" -- "-$2" 2>/dev/null; fi
     kill "-$3" "$1" 2>/dev/null
 }
+# bg_rest — after a case killed a writer: every live process left with a
+# writer's command line KILLed and waited for (<= 5 s each). Where the writer
+# has no group of its own (macOS: no setsid, no /proc — BG_Q is '-') the
+# kill reaches the watch-mode watchdog alone; its inner writer runs on and
+# writes the image seconds later, after the case's cleanup, so the next
+# case finds an image (a hit, no writer, no marker: the macOS bsd flake of
+# 2026-12-14, "the limit" with wait=ok hold=[] marker=gone)
+bg_rest() {
+    local p n
+    bg_procs
+    for p in "${BG_PROCS[@]}"; do kill -KILL "$p" 2>/dev/null; done
+    for p in "${BG_PROCS[@]}"; do
+        for (( n = 0; n < 50; n++ )); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+    done
+}
 # bg_guard — every writer seen, every marker's, and every live process with a
 # writer's command line: killed (group TERM, then KILL) and named in BG_LEFT
 bg_guard() {
@@ -250,6 +265,7 @@ bg_started "$M"
 P=$BG_P Q=$BG_Q
 bg_kill "$P" "$Q" KILL
 n=0; while kill -0 "$P" 2>/dev/null && (( n++ < 50 )); do sleep 0.1; done
+bg_rest     # (macOS: the inner writer would wake after its 30 s pause and write the image)
 ! kill -0 "$P" 2>/dev/null && [[ -f $M ]]
 uf_check "a writer killed (SIGKILL to its group): gone, its marker left behind" $?
 uf_run "$H; $FL"'; kk.image --background ia 2>"$FX/e.txt"; echo "rc=$?"; fl "no background writer"'
@@ -276,6 +292,7 @@ done
 if [[ -n $seen ]]; then
     bg_kill "$P" "$Q" KILL
     n=0; while kill -0 "$P" 2>/dev/null && (( n++ < 50 )); do sleep 0.1; done
+    bg_rest     # (macOS: the inner writer would finish its image after the check and the cleanup)
     ok=0
     for f in "$IMGD"/ia-*.img; do
         [[ -e $f ]] || continue
@@ -306,8 +323,11 @@ esac
 if (( HAS_TO )); then RW="a background writer was stopped (TERM)" LW="the timeout tool"
 else RW="a background writer timed out after 2 s" LW="no timeout tool here: the watch mode"; fi
 rw=$r
-(( rw == 0 )) && [[ $R == *" $RW" ]] && (( EPOCHSECONDS - ${R%% *} >= 2990 )); r=$?
-UF_OUT="wait=$( (( rw == 0 )) && echo ok || echo timeout) hold=[$R] marker=$([[ -e $M ]] && echo left || echo gone)"; (exit $r)
+[[ -n $M ]] && (( rw == 0 )) && [[ $R == *" $RW" ]] && (( EPOCHSECONDS - ${R%% *} >= 2990 )); r=$?
+UF_OUT="wait=$( (( rw == 0 )) && echo ok || echo timeout) hold=[$R] marker=$([[ -e $M ]] && echo left || echo gone)"
+# (no marker at all: no writer started — an image already there is a hit)
+[[ -n $M ]] || UF_OUT+=" no writer started; the folder: [$(cd "$IMGD" 2>/dev/null && echo *)]"
+(exit $r)
 uf_check "the limit (__KK_IMG_BGLIMIT=2 s, $LW): the writer stopped, its marker removed, a hold of 10 minutes ($RW)" $?
 rm -f "$IMGD"/*
 
