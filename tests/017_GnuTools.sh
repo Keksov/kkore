@@ -176,20 +176,27 @@ kt_test_start "an override WITHOUT a slash is a name searched on PATH (KCL_GNU_S
 got="$(PATH=$D:$DG; KCL_GNU_SED=mysed; probe sed)"
 check "$got" "rc=0|$DG/mysed|"
 
-kt_test_start "one override per family: KCL_GNU_SED, _AWK, _GREP, _FIND, _HEAD, _TAIL (each read for its own family only)"
+kt_test_start "one override per family: KCL_GNU_SED, _AWK, _GREP, _FIND, _HEAD, _TAIL, _TAR (each read for its own family only)"
 got="$(PATH=$TMPD/e; OSTYPE=haiku
-       KCL_GNU_SED=/x/s KCL_GNU_AWK=/x/a KCL_GNU_GREP=/x/g KCL_GNU_FIND=/x/f KCL_GNU_HEAD=/x/h KCL_GNU_TAIL=/x/t
-       for f in sed awk grep find head tail; do ktool.gnu $f; ktool.lastError; printf '%s\n' "${RESULT%% is not*}"; done)"
+       KCL_GNU_SED=/x/s KCL_GNU_AWK=/x/a KCL_GNU_GREP=/x/g KCL_GNU_FIND=/x/f KCL_GNU_HEAD=/x/h KCL_GNU_TAIL=/x/t KCL_GNU_TAR=/x/r
+       for f in sed awk grep find head tail tar; do ktool.gnu $f; ktool.lastError; printf '%s\n' "${RESULT%% is not*}"; done)"
 check "$got" "no GNU sed: KCL_GNU_SED='/x/s'
 no GNU awk: KCL_GNU_AWK='/x/a'
 no GNU grep: KCL_GNU_GREP='/x/g'
 no GNU find: KCL_GNU_FIND='/x/f'
 no GNU head: KCL_GNU_HEAD='/x/h'
-no GNU tail: KCL_GNU_TAIL='/x/t'"
+no GNU tail: KCL_GNU_TAIL='/x/t'
+no GNU tar: KCL_GNU_TAR='/x/r'"
 
 kt_test_start "an empty override counts as unset"
 got="$(PATH=$D; KCL_GNU_SED=; probe sed)"
 check "$got" "rc=0|$D/gsed|"
+
+D=$TMPD/tr; mkfake "$D" tar out 'bsdtar 3.8.9 - libarchive 3.8.9 zlib/1.2.13'; DG2=$TMPD/trg; mkfake "$DG2" tar out '/usr/bin/tar (GNU tar) 1.35'; DG3=$TMPD/trn; mkfake "$DG3" gtar out 'tar (GNU tar) 1.35'
+kt_test_start "tar: bsdtar (macOS, FreeBSD, Windows' System32) is passed over for a GNU tar behind it, gtar wins, bsdtar alone is refused with the package"
+got="$(PATH=$D:$DG2; probe tar; PATH=$D:$DG2:$DG3; probe tar; for OSTYPE in darwin25 freebsd15.1; do PATH=$D; ktool.gnu tar; ktool.lastError; printf '%s\n' "${RESULT##*); }"; __KTOOL_KEY=(); done)"
+check "$got" "rc=0|$DG2/tar|rc=0|$DG3/gtar|macOS: brew install gnu-tar
+FreeBSD: pkg install gtar"
 
 # ---------------------------------------------------------------------------
 kt_test_section "017: the cache"
@@ -227,13 +234,13 @@ got=""
 for f in '' SED 'a b' @ 'x[1]' '*' ../sed; do
     got+="$(probe "$f")"$'\n'
 done
-check "$got" "rc=2||ktool.gnu: unknown tool family '' (known: sed awk grep find head tail)
-rc=2||ktool.gnu: unknown tool family 'SED' (known: sed awk grep find head tail)
-rc=2||ktool.gnu: unknown tool family 'a b' (known: sed awk grep find head tail)
-rc=2||ktool.gnu: unknown tool family '@' (known: sed awk grep find head tail)
-rc=2||ktool.gnu: unknown tool family 'x[1]' (known: sed awk grep find head tail)
-rc=2||ktool.gnu: unknown tool family '*' (known: sed awk grep find head tail)
-rc=2||ktool.gnu: unknown tool family '../sed' (known: sed awk grep find head tail)
+check "$got" "rc=2||ktool.gnu: unknown tool family '' (known: sed awk grep find head tail tar)
+rc=2||ktool.gnu: unknown tool family 'SED' (known: sed awk grep find head tail tar)
+rc=2||ktool.gnu: unknown tool family 'a b' (known: sed awk grep find head tail tar)
+rc=2||ktool.gnu: unknown tool family '@' (known: sed awk grep find head tail tar)
+rc=2||ktool.gnu: unknown tool family 'x[1]' (known: sed awk grep find head tail tar)
+rc=2||ktool.gnu: unknown tool family '*' (known: sed awk grep find head tail tar)
+rc=2||ktool.gnu: unknown tool family '../sed' (known: sed awk grep find head tail tar)
 "
 
 kt_test_start "ktool.lastError is '' before any failure and keeps the last failure across a success"
@@ -242,7 +249,7 @@ got="$("$BASH" -c 'source "$1/kbool.sh" || exit 9; kk.uses ktool || exit 8; OSTY
       PATH=$3; ktool.gnu sed; ktool.lastError; printf "[%s]" "$RESULT"
       ktool.gnu nope; ktool.gnu sed; ktool.lastError; printf "[%s]" "$RESULT"' _ "$KBOOL_ROOT" "$TMPD/e" "$TMPD/k1" 2>&1)"
 H="FreeBSD: pkg install gsed; macOS: brew install gnu-sed; Alpine: apk add sed; Debian/Ubuntu: apt install sed"
-check "$got" "[][no GNU sed: gsed not on PATH; sed not on PATH; $H][no GNU sed: gsed not on PATH; sed not on PATH; $H][ktool.gnu: unknown tool family 'nope' (known: sed awk grep find head tail)]"
+check "$got" "[][no GNU sed: gsed not on PATH; sed not on PATH; $H][no GNU sed: gsed not on PATH; sed not on PATH; $H][ktool.gnu: unknown tool family 'nope' (known: sed awk grep find head tail tar)]"
 
 kt_test_start "set -eu: a full resolve, a refusal handled with ||, an unknown family and the cached answers run clean"
 got="$("$BASH" -c 'set -eu; source "$1/kbool.sh" || exit 9; kk.uses ktool

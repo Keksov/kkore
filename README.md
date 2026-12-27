@@ -794,8 +794,8 @@ kk.config colour; echo "unknown key: rc=$?"      # => unknown key: rc=2
 
 ## 7. The GNU tool resolver (`ktool.sh`)
 
-The core is tool-free; the kcl wrapper units (TSed, TAwk, TGrep, TFind, THead,
-TTail) drive the **GNU** tool and find it by name. `ktool` is the one place that knows how. It is not loaded by
+The core is tool-free; the kcl units that wrap a tool (TSed, TAwk, TGrep, TFind, THead,
+TTail, tarchive) drive the **GNU** tool and find it by name. `ktool` is the one place that knows how. It is not loaded by
 `kbool.sh`; a unit that needs it says `kk.uses ktool`.
 
     ktool.gnu FAMILY     RESULT = absolute path of a GNU FAMILY; rc 0 / 1 none / 2 unknown FAMILY
@@ -809,6 +809,7 @@ TTail) drive the **GNU** tool and find it by name. `ktool` is the one place that
 | `find` | `gfind` | `find (GNU findutils) ` | `pkg install findutils` | `brew install findutils` | `apk add findutils` | default |
 | `head` | `ghead` | `head (GNU coreutils) `, or uutils coreutils ≥ 0.2.2 (below) | `pkg install coreutils` | `brew install coreutils` | `apk add coreutils` | default |
 | `tail` | `gtail` | `tail (GNU coreutils) `, or uutils coreutils ≥ 0.2.2 (below) | `pkg install coreutils` | `brew install coreutils` | `apk add coreutils` | default |
+| `tar` | `gtar` | `tar (GNU tar) ` | `pkg install gtar` | `brew install gnu-tar` | `apk add tar` | default |
 
 Git for Windows and MSYS2 ship the GNU tools in `/usr/bin`. uutils coreutils
 (the default on Ubuntu 25.10+) is accepted for `head` and `tail` only, from
@@ -837,7 +838,7 @@ looked at; any amount of output is split in linear time, and NUL bytes are
 dropped silently. A candidate that never exits (or leaves a child holding its
 stdout) blocks the probe: there is no timeout, by design. busybox (`This is not GNU sed version 4.0`) and BSD answers (`sed: illegal
 option -- -`, `grep (BSD grep, GNU compatible) 2.6.0-FreeBSD`, `awk version
-20250804`) are refused.
+20250804`, `bsdtar 3.8.9 - libarchive …`, which is also Windows' own `System32\tar.exe`) are refused.
 
 **Cost and caching.** One `--version` run per candidate path per process: two
 shell forks (an outer `$( )` subshell and an inner one that `exec`s the tool —
@@ -864,7 +865,7 @@ fi
 ```
 
 An unknown FAMILY is rc 2 (`ktool.gnu: unknown tool family 'x' (known: sed awk
-grep find head tail)`), and so is a call in a shell whose ktool tables are not
+grep find head tail tar)`), and so is a call in a shell whose ktool tables are not
 its own (an `export -f` child). Every name, path and banner in a reason passes
 through one sanitiser (control characters as `?`). `set -u` / `set -e` clean;
 globals `__KTOOL_*` (never taken from the environment: declared fresh at load

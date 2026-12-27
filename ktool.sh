@@ -12,14 +12,14 @@ kk.unit ktool || return $__kk_unit_rc
 #                        (or ktool is not loaded in this shell)
 #   ktool.lastError      RESULT = why the last failing ktool.gnu failed
 #
-# FAMILY is one of `sed awk grep find head tail` (the tables below; a new
+# FAMILY is one of `sed awk grep find head tail tar` (the tables below; a new
 # family is one row in each). For each family the candidates are, in order:
 #   1. the override KCL_GNU_<FAMILY> (KCL_GNU_SED, KCL_GNU_AWK, ...) when it is
 #      set and non-empty — then it is the ONLY candidate: a path (a word with a
 #      `/`; a relative one is taken against $PWD) must be an executable file, a
 #      name is searched on PATH; a wrong override is refused, never skipped
 #      (the thttpserver KCL_NC rule);
-#   2. the g-name(s) (gsed, gawk, ggrep, gfind, ghead, gtail) in every PATH
+#   2. the g-name(s) (gsed, gawk, ggrep, gfind, ghead, gtail, gtar) in every PATH
 #      folder, in PATH order;
 #   3. the plain name (sed, awk, ...) in every PATH folder, in PATH order.
 # Only ABSOLUTE PATH folders are searched: an empty entry, `.` and every
@@ -38,9 +38,10 @@ kk.unit ktool || return $__kk_unit_rc
 # `GNU sed version 4.2.2` (sed 4.2.x: RHEL/CentOS 7, SLES 12); `GNU Awk 5.4.1,
 # API 4.1, …`; `grep (GNU grep) 3.0`, `ggrep (GNU grep) 3.12`; `find (GNU
 # findutils) 4.11.0` (also as gfind); `head (GNU coreutils) 9.9` (also as
-# ghead). Refused: busybox (`This is not GNU sed version 4.0`, `awk:
+# ghead); `tar (GNU tar) 1.35`. Refused: busybox (`This is not GNU sed version 4.0`, `awk:
 # unrecognized option: -`), BSD (`sed: illegal option -- -`, `grep (BSD grep,
-# GNU compatible) 2.6.0`, `awk version 20250804`). uutils coreutils (Ubuntu
+# GNU compatible) 2.6.0`, `awk version 20250804`, `bsdtar 3.8.9 - libarchive
+# 3.8.9 …`: macOS, FreeBSD, and Windows' own System32\tar.exe). uutils coreutils (Ubuntu
 # 25.10+: `/home/kb/uu/bin/head (uutils coreutils) 0.2.2` by path, `head
 # (uutils coreutils) 0.12.0`) is accepted for head and tail from 0.2.2 (owner
 # decision OG8, 2026-10-28: both versions pass THead/TTail on kb-ubuntu; older
@@ -88,16 +89,18 @@ ktool._own() {
 # __KTOOL_PKG  the package names: FreeBSD pkg | macOS brew | apk/apt/dnf
 #              (absent: the hint only says `install GNU FAMILY`)
 unset -v __KTOOL_FAMS __KTOOL_ENV __KTOOL_GN __KTOOL_ID __KTOOL_PKG __KTOOL_UU_MIN
-declare -ga __KTOOL_FAMS=( sed awk grep find head tail )
+declare -ga __KTOOL_FAMS=( sed awk grep find head tail tar )
 declare -gA __KTOOL_ENV=(
     [sed]=KCL_GNU_SED  [awk]=KCL_GNU_AWK  [grep]=KCL_GNU_GREP
     [find]=KCL_GNU_FIND  [head]=KCL_GNU_HEAD  [tail]=KCL_GNU_TAIL
+    [tar]=KCL_GNU_TAR
 )
-declare -gA __KTOOL_GN=(  [sed]=gsed  [awk]=gawk  [grep]=ggrep  [find]=gfind  [head]=ghead  [tail]=gtail )
+declare -gA __KTOOL_GN=(  [sed]=gsed  [awk]=gawk  [grep]=ggrep  [find]=gfind  [head]=ghead  [tail]=gtail  [tar]=gtar )
 declare -gA __KTOOL_ID=(
     [sed]='(GNU sed) |^GNU sed version '  [awk]='GNU Awk '
     [grep]='(GNU grep) '               [find]='find (GNU findutils) '
     [head]='head (GNU coreutils) '     [tail]='tail (GNU coreutils) '
+    [tar]='tar (GNU tar) '
 )
 # __KTOOL_UU_MIN the oldest uutils coreutils accepted for head and tail (owner
 #                decision OG8, ledger pending_owner_decisions.OG8: 0.2.2 and
@@ -109,6 +112,7 @@ declare -gA __KTOOL_PKG=(
     [sed]='gsed|gnu-sed|sed'           [awk]='gawk|gawk|gawk'
     [grep]='gnugrep|grep|grep'         [find]='findutils|findutils|findutils'
     [head]='coreutils|coreutils|coreutils'  [tail]='coreutils|coreutils|coreutils'
+    [tar]='gtar|gnu-tar|tar'
 )
 
 # ---- the caches (kept across a `kk.unit --forget ktool` + re-source) ---------
