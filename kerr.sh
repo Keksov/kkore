@@ -113,7 +113,7 @@ ke.onError() {
     # Skip error output if disabled, but return the error code
     if [[ "$TRAP_ERRORS_ENABLED" == "false" ]]; then
         TRAP_ERRORS_ENABLED=true
-        return $exit_code
+        return "$exit_code"
     fi
     local line_number=$1
     local bash_lineno=$2
@@ -123,9 +123,9 @@ ke.onError() {
     ke.reportError "" "${BASH_SOURCE[1]:-$0}" "$func_name" "$line_number" "$exit_code" "$last_command"
 
     if [[ "$EXIT_ON_ERROR_ENABLED" == "true" ]]; then
-        exit $exit_code
+        exit "$exit_code"
     fi
-    return $exit_code
+    return "$exit_code"
 }
 
 ke.setTrap() {

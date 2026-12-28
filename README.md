@@ -17,8 +17,8 @@ The entry document — install, quick start, how to run the tests — is the
 configuration chain in
 [kbool reference, Configuration](https://github.com/Keksov/kbool/blob/main/docs/reference.md#configuration). This page is the
 reference of the loader's public functions (section 1), the rules they keep
-(2–4), the security notes (5), the limitations (6) and the GNU tool resolver
-(7). The design, with every decision and its reasons, is [kklass/USES_PLAN.md](https://github.com/Keksov/kklass/blob/main/docs/dev/archive/USES_PLAN.md);
+(2–4), the security notes (5), the limitations (6), the GNU tool resolver
+(7) and the processes by pid (9). The design, with every decision and its reasons, is [kklass/USES_PLAN.md](https://github.com/Keksov/kklass/blob/main/docs/dev/archive/USES_PLAN.md);
 the code comments of [`kuse.sh`](kuse.sh) are the fine print.
 
 | unit | defines | |
@@ -29,10 +29,11 @@ the code comments of [`kuse.sh`](kuse.sh) are the fine print.
 | `kvar` | `kv.new` (unique names), the frame stack `kv.framePush/Pop/Current/Instance/Class`, `kv.set/get/free` | used by kklass's dispatch |
 | `kcfg` | a key/value store: `kc.set/get/exists/delete/keys/clear`, `kc.setTrue/setFalse/isTrue/isFalse`, `kc.alias` | not the kbool configuration (that is `kk.config`) |
 | `ktool` | the GNU tool resolver: `ktool.gnu`, `ktool.lastError` | **not** a system unit: loaded on demand (`kk.uses ktool`), section 7 |
+| `kproc` | other processes by pid: `kproc.alive`, `kproc.parent`, `kproc.isChild`, `kproc.closeFds`, `kproc.startTime`, `kproc.findEnv` | **not** a system unit: loaded on demand (`kk.uses kproc`), section 9 |
 
 Declared function namespaces of kkore (no class or instance may take them):
-`kk kl ke kv kc` and the unit names `kuse klib kerr kvar kcfg`; `ktool` once
-it is loaded.
+`kk kl ke kv kc` and the unit names `kuse klib kerr kvar kcfg`; `ktool` and
+`kproc` once they are loaded.
 
 ---
 
@@ -883,8 +884,91 @@ lint), 014 (failed dependencies, lookup without a cwd hijack), 015 (the runnable
 examples of this page and of the kbool README), 019 (`kk.settings`,
 `kk.localeDefault`, the load-order list), 020 (`KBOOL_VERSION` in `kbool.sh`
 equals the newest heading of the kbool CHANGELOG). The GNU tool resolver: 017
-(fake tools on a private PATH). The locale: 030 (a static check of every `read` and
+(fake tools on a private PATH). Processes by pid: 035. The locale: 030 (a static check of every `read` and
 `LC_ALL` assignment in kkore, `kbool.sh` and `bin/*`), 031 (a readonly `LC_ALL`, and
 `set -u` with `LC_ALL` unset). Shared helpers, not test files:
 `unit_fixture.sh` (a private kbool tree + a hermetic `uf_run`), `unit_lint.sh`,
 `doc_examples.sh` (the `<!-- doctest -->` runner).
+
+---
+
+## 9. Processes by pid (`kproc.sh`)
+
+What a program may ask about a process it did not just start, or no longer
+trusts to be the one it started. Made for trap handlers, watchdog processes and
+the moment between a fork and its `exec`: nothing is ever printed, no function
+forks (one exception, in `findEnv`), and `REPLY` and `BASH_REMATCH` are never
+written. `kbool.sh` does not load it; a unit that needs it says `kk.uses kproc`.
+
+    kproc.alive PID       rc 0 PID runs, 1 it does not
+    kproc.parent PID      RESULT = PID's parent; not known: rc 1, ''
+    kproc.isChild PID     rc 0 PID is this process's child, 1 it is not, 3 not known
+    kproc.closeFds [KEEP] closes every fd but 0, 1, 2, KEEP and bash's own 255
+    kproc.startTime PID   RESULT = PID's start time, the system's own number; not known: rc 1, ''
+    kproc.findEnv [-l] [-s SIGNAL] ENTRY OUT BAD PID...
+                          the PIDs with ENTRY in their environment, appended to OUT
+
+A PID is a decimal number without a leading zero. Anything else is no process
+(rc 1; `findEnv` passes it over), so `''`, `0` and `-1` never reach a `kill`.
+Only `parent` and `startTime` write `RESULT`: a trap handler that calls one of
+them has a `local RESULT` of its own, or it changes the value that the code it
+interrupted was about to read.
+
+| | Linux | Git Bash, MSYS2, Cygwin | macOS, FreeBSD |
+|---|---|---|---|
+| `alive` | `kill -0`, and state in `/proc/PID/stat` not `Z` | `kill -0`, and `/proc/PID/exename` not `<defunct>` | `kill -0` alone: an ended child runs until bash has reaped it |
+| `parent`, `isChild` | `/proc/PID/stat` | `/proc/PID/ppid` | not known: rc 1, rc 3 |
+| `startTime` | `/proc/PID/stat` | the same; a new one at each `exec` of PID | not known: rc 1 |
+| `closeFds` | `/proc/self/fd` | the same | `/dev/fd` (FreeBSD without `fdescfs` lists 0, 1 and 2 only: nothing is closed) |
+| `findEnv` | `/proc/PID/environ` | the same, a foreign program's by a child | rc 3 |
+
+`alive` does not read `stat` on the Windows runtimes: it costs 25 ms there and
+says `Z` of a live process in the middle of an `exec`. It is rc 1 for a
+process this one may not signal.
+
+**`isChild` 3** is an answer of its own, and what it means is the caller's to
+say. Whoever holds the pid of a child of its own and only guards against a pid
+used again takes it for "it is":
+
+```bash
+if kproc.isChild "$pid" || (( $? == 3 )); then kill "$pid"; fi
+```
+
+**`findEnv`** finds what a program left behind by a mark that was put into its
+environment (`MY_JOB=$token cmd …`), however far its parents are gone. ENTRY is
+`NAME=VALUE`, compared exactly; with `-l` the variable is a list with `:` between
+the items and VALUE is one of them. The candidates are the caller's choice: it
+leaves itself out. With `-s SIGNAL` (a name) each process found gets the signal
+at once, before the next one is read, so with `-s STOP` none of them forks on
+while the search lasts. OUT is an array, BAD an associative array of the
+caller's. rc 0 found, 1 none, 2 a malformed call, 3 no `/proc/PID/environ` here.
+
+```bash
+kk.uses kproc
+declare -a found=(); declare -A bad=()
+kproc.findEnv -s STOP "MY_JOB=$token" found bad "${candidates[@]}"
+```
+
+On the Windows runtimes a read of `environ` can end the process that reads it:
+a native Windows program with much memory there is a fatal error of the runtime
+(3.6; status 129, no trap runs). So a program from outside the folder of this
+bash is read by a child process, the only fork of this unit; the pid it ended
+at is put into BAD, and a pid in BAD is not read again. A caller that searches
+more than once hands over the same BAD. The child sets `$!`.
+
+**A signal can be lost** on the Windows runtimes when it is sent into an `exec`,
+`SIGKILL` too, and `kill` still answers 0: of 100 `< <(exec sleep 20)` killed at
+once, 83 lived on under Cygwin and 95 under Git Bash (a function run the same
+way: 0 of 1200). The next one arrives. A bare `kill` and `wait` can so last as
+long as the process: repeat the signal while it is alive, for a bounded time,
+and `wait` only for what has gone:
+
+```bash
+end=$(( ${EPOCHREALTIME//[!0123456789]/} + 1000000 ))
+while kproc.alive "$pid" && (( ${EPOCHREALTIME//[!0123456789]/} < end )); do
+    if kproc.isChild "$pid" || (( $? == 3 )); then kill -KILL "$pid"; else break; fi
+    sleep 0.05
+done
+```
+
+Globals: none. Locals: `__kproc_*`.

@@ -7,6 +7,26 @@ tool resolver `ktool`. This file groups the
 whole history by phase, newest first. The reference is [README.md](README.md).
 Commit hashes in parentheses point at the change for readers who want the diff.
 
+## Unreleased
+
+### New unit kproc: other processes by pid (2026-12-29)
+
+* **kproc** (`kk.uses kproc`; not loaded by `kbool.sh`): `alive`, `parent`, `isChild`, `startTime`, `closeFds` and
+  `findEnv` (the processes with a given entry in their environment). It prints nothing and forks nothing, except one
+  child of `findEnv` on Git-bash, MSYS2 and Cygwin, so it can be called in trap handlers. Reference:
+  [README, section 9](README.md).
+* On Git-bash, MSYS2 and Cygwin a process in the middle of an `exec` is not taken for an ended one, although
+  `/proc/PID/stat` calls it a zombie there; and a native program with a very large environment cannot end the shell
+  that looks at it.
+
+### ktool: GNU tar (2026-12-28)
+
+* **`ktool.gnu tar`** finds GNU tar and passes over bsdtar.
+
+### Fixed
+
+* **`ke.onError`** returned status 2 with a message when the caller's `IFS` held a digit.
+
 ## 0.2.0 — 2026-12-14
 
 kkore 0.2.0 adds load images. `kk.image UNIT...` loads the same units as
