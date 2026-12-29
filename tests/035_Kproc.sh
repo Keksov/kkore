@@ -187,9 +187,19 @@ kt_test_start "a stopped process is alive"
 kill -STOP "$P"; sleep 0.2; rc kproc.alive "$P"; kill -CONT "$P"
 check "$R" 0
 
-# (a child nobody reaps: a zombie where the system can tell)
-sh -c 'sh -c "exit 0" & echo $! > z.pid; exec sleep 300' & H=$!; PIDS+=("$H")
+# (a child nobody reaps: a zombie where the system can tell. It ends only when
+# its parent is the sleep already: a shell would reap it, dash and busybox ash
+# after any built-in command, bash at once)
+sh -c 'sh -c "i=0; while [ ! -e z.go ] && [ \$i -lt 300 ]; do sleep 0.1; i=\$((i+1)); done" & echo $! > z.pid; exec sleep 300' & H=$!; PIDS+=("$H")
 full z.pid; Z=$(<z.pid)
+if (( STAT )); then
+    for (( i = 0; i < 100; i++ )); do
+        a=''; IFS= read -r -d '' a 2>/dev/null < "/proc/$H/cmdline" || :
+        if [[ ${a##*/} == sleep* ]]; then break; fi
+        sleep 0.1
+    done
+fi
+: > z.go
 kt_test_start "a process that has ended and that its parent has not reaped is not alive"
 if (( ! STAT )); then skip "no /proc: kill -0 alone, which finds it"
 else
