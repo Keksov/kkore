@@ -37,5 +37,5 @@ the pull request here, against `main`.
   needs its function on the test's ALLOW / EALLOW list with the reason, and
   every `LC_ALL` assignment (local, plain, `+=`, `unset`, `printf -v`,
   `eval`) or prefix outside the guard's non-readonly branch on GALLOW.
-* CI: `.github/workflows/ci.yml` runs kbool's 13 rows with your PR in place of
+* CI: `.github/workflows/ci.yml` runs kbool's 15 rows with your PR in place of
   kkore; the checks are named `kbool / linux (debian 13)` and so on.
