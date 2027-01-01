@@ -903,7 +903,7 @@ written. `kbool.sh` does not load it; a unit that needs it says `kk.uses kproc`.
     kproc.alive PID       rc 0 PID runs, 1 it does not
     kproc.parent PID      RESULT = PID's parent; not known: rc 1, ''
     kproc.isChild PID     rc 0 PID is this process's child, 1 it is not, 3 not known
-    kproc.closeFds [KEEP] closes every fd but 0, 1, 2, KEEP and bash's own 255
+    kproc.closeFds [KEEP...] closes every fd but 0, 1, 2, each KEEP and bash's own 255
     kproc.startTime PID   RESULT = PID's start time, the system's own number; not known: rc 1, ''
     kproc.findEnv [-l] [-s SIGNAL] ENTRY OUT BAD PID...
                           the PIDs with ENTRY in their environment, appended to OUT

@@ -281,6 +281,7 @@ kk.uses kproc || exit 9
 open() { local n s=''; for n; do if { : <&"$n"; } 2>/dev/null; then s+="$n "; fi; done; printf '%s' "${s% }"; }
 case $2 in
     keep) exec 3</dev/null 4</dev/null 7>/dev/null 12</dev/null; RESULT=r; kproc.closeFds 7; printf '%s' "$? $RESULT open: $(open 0 1 2 3 4 7 12)" ;;
+    more) exec 3</dev/null 4</dev/null 7>/dev/null 12</dev/null 17</dev/null; kproc.closeFds 7 '' 12 3 99; printf '%s' "$? open: $(open 0 1 2 3 4 7 12 17)" ;;
     none) exec 3</dev/null 7>/dev/null; set -f; kproc.closeFds; printf '%s' "$? open: $(open 0 1 2 3 7) $-" ;;
     full) exec 3</dev/null 4</dev/null 5</dev/null 6</dev/null 7</dev/null 8</dev/null 9</dev/null; kproc.closeFds; echo said >&2; printf '%s' "open: $(open 0 1 2 3 4 5 6 7 8 9)" ;;
     pipe) exec 4> >(cat >/dev/null; echo ended > ended); ( kproc.closeFds; exec sleep 5 ) & exec 4>&-
@@ -297,6 +298,8 @@ if (( ! k )); then
 else
     kt_test_start "every fd but 0, 1, 2 and KEEP is closed; rc 0, RESULT kept"
     check "$("$BASH" fds.sh "$KBOOL_ROOT" keep 2>&1)" "0 r open: 0 1 2 7"
+    kt_test_start "more than one KEEP; an empty one and one that is not open are none"
+    check "$("$BASH" fds.sh "$KBOOL_ROOT" more 2>&1)" "0 open: 0 1 2 3 7 12"
     kt_test_start "without KEEP, under set -f (which stays on)"
     got="$("$BASH" fds.sh "$KBOOL_ROOT" none 2>&1)"
     if [[ $got == '0 open: 0 1 2 '*f* ]]; then kt_test_pass "$got"; else kt_test_fail "[$got]"; fi

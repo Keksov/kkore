@@ -8,7 +8,8 @@ kk.unit kproc || return $__kk_unit_rc
 #   kproc.parent PID      RESULT = PID's parent; not known: rc 1, RESULT=''
 #   kproc.isChild PID     rc 0 PID's parent is this process; 1 it is not; 3 not
 #                         known
-#   kproc.closeFds [KEEP] every fd but 0, 1, 2, KEEP and bash's own 255 closed
+#   kproc.closeFds [KEEP...]
+#                         every fd but 0, 1, 2, each KEEP and bash's own 255 closed
 #   kproc.startTime PID   RESULT = PID's start time, in the system's own unit
 #                         (field 22 of /proc/PID/stat); not known: rc 1, ''
 #   kproc.findEnv [-l] [-s SIGNAL] ENTRY OUT BAD PID...
@@ -102,8 +103,8 @@ kproc.isChild() {   # PID
     return 1
 }
 
-# kproc.closeFds [KEEP] — every fd but 0, 1, 2, KEEP and bash's own 255 is
-# closed; 255 too when it is a terminal (an interactive shell keeps the
+# kproc.closeFds [KEEP...] — every fd but 0, 1, 2, each KEEP (any number of them;
+# '' is none) and bash's own 255 is closed; 255 too when it is a terminal (an interactive shell keeps the
 # terminal there). For a process of its own, first thing (a watchdog, a
 # subshell before its exec): a pipe or a coproc's fd held there would never
 # show its end to whoever reads it. The list from /proc/self/fd, else /dev/fd
@@ -111,14 +112,15 @@ kproc.isChild() {   # PID
 # nothing is closed). No redirection around the exec: it would keep the old
 # stderr in an fd of its own, and the number that the list's own folder had is
 # still to come (exec does not complain about a closed one).
-kproc.closeFds() {   # [KEEP]
-    local - __kproc_n __kproc_d=/proc/self/fd
+kproc.closeFds() {   # [KEEP...]
+    local - __kproc_n __kproc_d=/proc/self/fd __kproc_k=' ' __kproc_s
     set +f
     if [[ ! -d $__kproc_d ]]; then __kproc_d=/dev/fd; fi
     if [[ ! -d $__kproc_d ]]; then return 0; fi
+    for __kproc_s; do __kproc_k+="$__kproc_s "; done
     for __kproc_n in "$__kproc_d"/*; do
         __kproc_n=${__kproc_n##*/}
-        if [[ -z $__kproc_n || $__kproc_n == *[!0123456789]* || $__kproc_n == [012] || $__kproc_n == "${1-}" ]]; then continue; fi
+        if [[ -z $__kproc_n || $__kproc_n == *[!0123456789]* || $__kproc_n == [012] || $__kproc_k == *" $__kproc_n "* ]]; then continue; fi
         if [[ $__kproc_n == 255 && ! -t 255 ]]; then continue; fi
         exec {__kproc_n}<&- || :
     done
